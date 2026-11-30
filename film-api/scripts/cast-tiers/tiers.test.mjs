@@ -8,6 +8,7 @@ import {
   filmFromApi,
   filmFromDocument,
   finalTiers,
+  formatChanges,
   formatReview,
   middleTier,
   needsReview,
@@ -353,5 +354,26 @@ describe("approvedTierErrors", () => {
       'actor 11: invalid tier "cameo"',
       "actor 12 is not in the cast",
     ])
+  })
+})
+
+describe("formatChanges", () => {
+  const cast = filmFromApi(apiFilm).cast
+
+  it("lists each changed actor once, counting unset as a change to supporting", () => {
+    const approved = new Map([
+      [10, "supporting"],
+      [11, "minor"],
+    ])
+    assert.deepEqual(formatChanges(cast, approved), ["#1 A: — (supporting) → supporting"])
+  })
+
+  it("lists nothing when every stored tier matches", () => {
+    const stored = cast.map((member) => ({ ...member, tier: member.tmdbId === 10 ? "lead" : "minor" }))
+    const approved = new Map([
+      [10, "lead"],
+      [11, "minor"],
+    ])
+    assert.deepEqual(formatChanges(stored, approved), [])
   })
 })

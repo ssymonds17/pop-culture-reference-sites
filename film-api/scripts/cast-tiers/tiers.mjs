@@ -274,6 +274,18 @@ export const approvedTierErrors = (cast, approved) => {
   return errors
 }
 
+// One line per actor whose stored tier differs from the approved one.
+export const formatChanges = (cast, approved) => {
+  const { changes } = castTierChanges(cast, approved)
+  const changedIds = new Set(changes.map((change) => cast[change.index].tmdbId))
+  return uniqueActorIds(cast)
+    .filter((tmdbId) => changedIds.has(tmdbId))
+    .map((tmdbId) => {
+      const roles = cast.filter((member) => member.tmdbId === tmdbId)
+      return `#${roles[0].billing + 1} ${roles[0].actor}: ${storedLabel(roles)} → ${approved.get(tmdbId)}`
+    })
+}
+
 // Keyed by the actor's database id, as PATCH /film/{id} expects.
 export const castTiersBody = (cast, approved) =>
   Object.fromEntries(cast.map((member) => [member.actorId, approved.get(member.tmdbId)]))
