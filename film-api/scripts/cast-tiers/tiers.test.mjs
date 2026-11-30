@@ -318,6 +318,11 @@ describe("reviewRows and formatReview", () => {
     assert.doesNotMatch(text, /#2 B/)
   })
 
+  it("escapes a pipe in a name so the table keeps its columns", () => {
+    const [row] = rows
+    assert.match(formatReview([{ ...row, character: "Hero | Twin" }]), /\| Hero \\\| Twin \|/)
+  })
+
   it("says so when the judges were unanimous", () => {
     assert.match(formatReview(rows.slice(1)), /Disputes: none/)
   })
@@ -375,5 +380,14 @@ describe("formatChanges", () => {
       [11, "minor"],
     ])
     assert.deepEqual(formatChanges(stored, approved), [])
+  })
+})
+
+describe("formatChanges with a cast that no longer fits", () => {
+  it("lists nothing, so approvedTierErrors has to be checked first", () => {
+    const cast = filmFromApi(apiFilm).cast
+    const approved = new Map([[10, "lead"]])
+    assert.deepEqual(formatChanges(cast, approved), [])
+    assert.deepEqual(approvedTierErrors(cast, approved), ["actor 11 has no approved tier"])
   })
 })

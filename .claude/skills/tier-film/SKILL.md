@@ -16,11 +16,13 @@ Input: a title and a year. If the year is missing, ask for it before anything el
 node --env-file=.env scripts/cast-tiers/single-film.mjs find "<title>" <year>
 ```
 
-It prints JSON. If `yearMatched` is false, say no film matched that year and that these are the title-only matches. Show each film as title, year, director(s), whether it is watched, and the cast as `billing. actor as character`.
+It prints JSON. Show each film as title, year, director(s), whether it is watched, and the cast as `billing. actor as character`.
 
 - One film: show it and wait for the user to confirm.
 - Several: label them a, b, c… and wait for the user to pick one.
 - None: say so and stop.
+
+If `yearMatched` is false, no film matched that year and the list holds the title-only matches, without cast. Say so and let the user pick one, then run `find` again with its year to show the cast. If there are more than ten, show the first ten and ask for a more specific title instead.
 
 ## 2. Prepare
 
@@ -49,7 +51,7 @@ If it fails, show the problems and stop: re-running the skill is the retry. Othe
 
 ## 5. Strong flags
 
-Ask about each strong flag in turn, naming the actor and their judges' answers: "Suggested supporting. Accept, or give a tier?" Tiers are `lead`, `major`, `supporting` and `minor`. Put any override into `approved.json`. Disputed rows without a strong flag keep their middle tier without a question.
+Ask about each strong flag in turn, naming the actor and their judges' answers: "Suggested supporting. Accept, or give a tier?" Tiers are `lead`, `major`, `supporting` and `minor`. Put any override into `approved.json`, which is keyed by actor TMDb id; `film.json` maps each cast member to theirs. Disputed rows without a strong flag keep their middle tier without a question.
 
 ## 6. Dry run
 
@@ -57,7 +59,7 @@ Ask about each strong flag in turn, naming the actor and their judges' answers: 
 node --env-file=.env scripts/cast-tiers/single-film.mjs write <dir> --dry-run
 ```
 
-If it says there are no changes, tell the user and clean up. Otherwise show the changes and ask whether to write them. The user can still change any row, by billing number or actor name (`3 major`, `Lenya major`, or several separated by commas). Repeat each change back with the actor's name, update `approved.json`, and run the dry run again. Write only after a clear yes.
+If it says there are no changes, tell the user and clean up. Otherwise show the changes and ask whether to write them. The user can still change any row, by billing number or actor name (`3 major`, `Lenya major`, or several separated by commas). Repeat each change back with the actor's name, update `approved.json` as in step 5, and run the dry run again. Write only after a clear yes.
 
 ## 7. Write
 

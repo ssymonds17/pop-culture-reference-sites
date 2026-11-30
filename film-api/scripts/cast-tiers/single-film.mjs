@@ -64,18 +64,25 @@ const find = async (title, year) => {
   if (!title || !year) throw new Error(USAGE)
   const query = new URLSearchParams({ searchString: title, itemType: "film" })
   const { data } = await fetchJson(`${env("FILM_API_URL")}/search?${query}`)
-  const sameYear = data.filter((film) => String(film.year) === year)
-  const matches = sameYear.length > 0 ? sameYear : data
-  const films = await Promise.all(matches.map((film) => getFilm(film._id)))
-  const summary = films.map((film) => ({
+  const summary = (film) => ({
     id: film._id,
     title: film.title,
     year: film.year,
     watched: film.watched,
     directors: (film.directors ?? []).map((director) => director.displayName),
+  })
+  const sameYear = data.filter((film) => String(film.year) === year)
+  // A loose title can match hundreds of films, so only same-year matches are fetched for their cast.
+  if (sameYear.length === 0) {
+    console.log(JSON.stringify({ yearMatched: false, films: data.map(summary) }, null, 2))
+    return
+  }
+  const films = await Promise.all(sameYear.map((film) => getFilm(film._id)))
+  const withCast = films.map((film) => ({
+    ...summary(film),
     cast: filmFromApi(film).cast.map(({ billing, actor, character }) => ({ billing: billing + 1, actor, character })),
   }))
-  console.log(JSON.stringify({ yearMatched: sameYear.length > 0, films: summary }, null, 2))
+  console.log(JSON.stringify({ yearMatched: true, films: withCast }, null, 2))
 }
 
 const prepare = async (id, dirArg) => {
@@ -151,7 +158,12 @@ const write = async (dirArg, flag) => {
     body: JSON.stringify({ castTiers: castTiersBody(film.cast, approved) }),
   })
 
-  const mismatches = formatChanges(filmFromApi(await getFilm(id)).cast, approved)
+  const stored = filmFromApi(await getFilm(id)).cast
+  const castErrors = approvedTierErrors(stored, approved)
+  if (castErrors.length > 0) {
+    throw new Error(`Written, but the stored cast no longer fits the approved tiers:\n  ${castErrors.join("\n  ")}`)
+  }
+  const mismatches = formatChanges(stored, approved)
   if (mismatches.length > 0) {
     throw new Error(`Written, but the stored tiers differ from those approved (stored → approved):\n${mismatches.join("\n")}`)
   }

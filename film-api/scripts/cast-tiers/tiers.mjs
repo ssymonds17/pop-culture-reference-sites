@@ -274,7 +274,6 @@ export const approvedTierErrors = (cast, approved) => {
   return errors
 }
 
-// One line per actor whose stored tier differs from the approved one.
 export const formatChanges = (cast, approved) => {
   const { changes } = castTierChanges(cast, approved)
   const changedIds = new Set(changes.map((change) => cast[change.index].tmdbId))
