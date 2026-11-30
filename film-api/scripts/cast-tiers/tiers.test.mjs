@@ -1,16 +1,22 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
+  approvedTierErrors,
   castMarkdown,
   castTierChanges,
+  castTiersBody,
+  filmFromApi,
   filmFromDocument,
   finalTiers,
+  formatReview,
   middleTier,
   needsReview,
   parseCsv,
   parseLabels,
+  reviewRows,
   scoreAgainstLabels,
   tiersToApply,
+  uniqueActorIds,
   validateJudgement,
 } from "./tiers.mjs"
 
@@ -242,6 +248,110 @@ describe("castTierChanges", () => {
     assert.deepEqual(errors, [
       "actor 11 has a tier but is not in the stored cast",
       "actor 12 is in the stored cast but has no tier",
+    ])
+  })
+})
+
+const apiFilm = {
+  _id: "f1",
+  tmdbId: 1,
+  title: "Film",
+  year: 2000,
+  cast: [
+    { actor: { _id: "a2", tmdbPersonId: "11", displayName: "B" }, character: "Sidekick", order: 1, tier: "minor" },
+    { actor: { _id: "a1", tmdbPersonId: "10", displayName: "A" }, character: "Hero", order: 0 },
+    { actor: { _id: "a1", tmdbPersonId: "10", displayName: "A" }, character: "Twin", order: 2 },
+  ],
+}
+
+describe("filmFromApi", () => {
+  it("orders the cast by billing and keeps actor ids and stored tiers", () => {
+    const film = filmFromApi(apiFilm)
+    assert.deepEqual(
+      { id: film.id, filmId: film.filmId, year: film.year },
+      { id: "f1", filmId: "1", year: "2000" },
+    )
+    assert.deepEqual(film.cast, [
+      { billing: 0, tmdbId: 10, actor: "A", character: "Hero", actorId: "a1", tier: undefined },
+      { billing: 1, tmdbId: 11, actor: "B", character: "Sidekick", actorId: "a2", tier: "minor" },
+      { billing: 2, tmdbId: 10, actor: "A", character: "Twin", actorId: "a1", tier: undefined },
+    ])
+  })
+})
+
+describe("uniqueActorIds", () => {
+  it("lists each actor once in billing order", () => {
+    assert.deepEqual(uniqueActorIds(filmFromApi(apiFilm).cast), [10, 11])
+  })
+})
+
+describe("reviewRows and formatReview", () => {
+  const answer = (tier, confidence = "high") => ({ tier, confidence, reason: `${tier} part` })
+  const results = [
+    { tmdbId: 10, tier: "lead", review: false, answers: [answer("lead"), answer("lead"), answer("major")] },
+    { tmdbId: 11, tier: "minor", review: false, answers: [answer("minor"), answer("minor"), answer("minor")] },
+  ]
+  const rows = reviewRows(filmFromApi(apiFilm).cast, results)
+
+  it("gives one row per actor with their roles joined and unset tiers shown as supporting", () => {
+    assert.deepEqual(
+      rows.map(({ billing, actor, character, stored, disputed }) => ({ billing, actor, character, stored, disputed })),
+      [
+        { billing: 1, actor: "A", character: "Hero / Twin", stored: "— (supporting)", disputed: true },
+        { billing: 2, actor: "B", character: "Sidekick", stored: "minor", disputed: false },
+      ],
+    )
+  })
+
+  it("disputes a unanimous row that is flagged for review", () => {
+    const flagged = [{ ...results[1], tier: "major", review: true, answers: [answer("major", "low"), answer("major"), answer("major")] }]
+    const [row] = reviewRows(filmFromApi(apiFilm).cast, flagged)
+    assert.equal(row.disputed, true)
+    assert.match(formatReview([row]), /\*\*#2 B\*\* as Sidekick: suggested major — \*\*strong flag\*\*/)
+  })
+
+  it("lists each judge's tier, confidence and reason under a disputed row only", () => {
+    const text = formatReview(rows)
+    assert.match(text, /\| 1 \| A \| Hero \/ Twin \| lead \| lead \/ lead \/ major \| — \(supporting\) \|/)
+    assert.match(text, /  - Judge 3: major \(high\) — major part/)
+    assert.doesNotMatch(text, /#2 B/)
+  })
+
+  it("says so when the judges were unanimous", () => {
+    assert.match(formatReview(rows.slice(1)), /Disputes: none/)
+  })
+})
+
+describe("castTiersBody", () => {
+  it("keys each tier by actor id, once per actor", () => {
+    const approved = new Map([
+      [10, "lead"],
+      [11, "supporting"],
+    ])
+    assert.deepEqual(castTiersBody(filmFromApi(apiFilm).cast, approved), { a1: "lead", a2: "supporting" })
+  })
+})
+
+describe("approvedTierErrors", () => {
+  const cast = filmFromApi(apiFilm).cast
+
+  it("accepts one valid tier for every actor", () => {
+    const approved = new Map([
+      [10, "lead"],
+      [11, "minor"],
+    ])
+    assert.deepEqual(approvedTierErrors(cast, approved), [])
+  })
+
+  it("reports a missing actor, an invalid tier and an actor not in the cast", () => {
+    const approved = new Map([
+      [11, "cameo"],
+      [12, "minor"],
+    ])
+    assert.deepEqual(approvedTierErrors(cast, approved), [
+      "actor 10 has no approved tier",
+      'actor 11: invalid tier "cameo"',
+      "actor 12 is not in the cast",
     ])
   })
 })

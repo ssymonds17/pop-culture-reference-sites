@@ -193,3 +193,87 @@ export const castTierChanges = (storedCast, filmTiers) => {
   })
   return { changes: errors.length > 0 ? [] : changes, errors }
 }
+
+export const filmFromApi = (film) => ({
+  id: film._id,
+  filmId: String(film.tmdbId),
+  title: film.title,
+  year: String(film.year),
+  cast: [...(film.cast ?? [])]
+    .sort((a, b) => a.order - b.order)
+    .map((member) => ({
+      billing: member.order,
+      tmdbId: Number(member.actor.tmdbPersonId),
+      actor: member.actor.displayName,
+      character: member.character,
+      actorId: member.actor._id,
+      tier: member.tier,
+    })),
+})
+
+export const uniqueActorIds = (cast) => [...new Set(cast.map((member) => member.tmdbId))]
+
+const storedLabel = (roles) =>
+  [...new Set(roles.map((role) => role.tier ?? "— (supporting)"))].join(" / ")
+
+// One row per actor: an actor with several roles is judged once and gets one tier.
+export const reviewRows = (cast, results) =>
+  results.map(({ tmdbId, tier, review, answers }) => {
+    const roles = cast.filter((member) => member.tmdbId === tmdbId)
+    return {
+      billing: roles[0].billing + 1,
+      tmdbId,
+      actor: roles[0].actor,
+      character: roles.map((role) => role.character).filter(Boolean).join(" / "),
+      suggested: tier,
+      answers,
+      stored: storedLabel(roles),
+      strong: review,
+      disputed: review || new Set(answers.map((answer) => answer.tier)).size > 1,
+    }
+  })
+
+const cell = (text) => String(text ?? "").replaceAll("|", "\\|")
+
+export const formatReview = (rows) => {
+  const table = [
+    "| # | Actor | Character | Suggested | Judges | Stored |",
+    "|---|---|---|---|---|---|",
+    ...rows.map(
+      (row) =>
+        `| ${row.billing} | ${cell(row.actor)} | ${cell(row.character)} | ${row.suggested} | ` +
+        `${row.answers.map((answer) => answer.tier).join(" / ")} | ${row.stored} |`,
+    ),
+  ]
+  const disputed = rows.filter((row) => row.disputed)
+  const disputes = disputed.flatMap((row) => [
+    `- **#${row.billing} ${row.actor}**${row.character ? ` as ${row.character}` : ""}: suggested ` +
+      `${row.suggested}${row.strong ? " — **strong flag**" : ""}`,
+    ...row.answers.map((answer, i) => `  - Judge ${i + 1}: ${answer.tier} (${answer.confidence}) — ${answer.reason}`),
+  ])
+  return [
+    ...table,
+    "",
+    disputed.length > 0 ? "Disputes:" : "Disputes: none, the judges were unanimous.",
+    ...disputes,
+  ].join("\n")
+}
+
+// An actor without a tier would be dropped from the PATCH body and keep their stored tier unnoticed.
+export const approvedTierErrors = (cast, approved) => {
+  const actorIds = uniqueActorIds(cast)
+  const errors = []
+  for (const tmdbId of actorIds) {
+    const tier = approved.get(tmdbId)
+    if (tier === undefined) errors.push(`actor ${tmdbId} has no approved tier`)
+    else if (!TIERS.includes(tier)) errors.push(`actor ${tmdbId}: invalid tier "${tier}"`)
+  }
+  for (const tmdbId of approved.keys()) {
+    if (!actorIds.includes(tmdbId)) errors.push(`actor ${tmdbId} is not in the cast`)
+  }
+  return errors
+}
+
+// Keyed by the actor's database id, as PATCH /film/{id} expects.
+export const castTiersBody = (cast, approved) =>
+  Object.fromEntries(cast.map((member) => [member.actorId, approved.get(member.tmdbId)]))
