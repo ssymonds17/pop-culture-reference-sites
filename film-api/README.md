@@ -148,7 +148,7 @@ Actors earn a share of each film's points by cast tier (`TIER_POINTS` in `lambda
 | `supporting` | 0.4 |
 | `minor` | 0.2 |
 
-A tier reflects how much of the story belongs to the character, not billing or fame, and a film can have any number of leads. An actor with several roles in a film takes their highest tier. Untiered cast score as `supporting` but show no tier. Set tiers for newly watched films in the film detail modal; [`scripts/cast-tiers/`](scripts/cast-tiers/README.md) tiered the existing collection.
+A tier reflects how much of the story belongs to the character, not billing or fame, and a film can have any number of leads. An actor with several roles in a film takes their highest tier. Untiered cast score as `supporting` but show no tier. Tier a newly watched film's cast with the `tier-film` Claude Code skill ([`.claude/skills/tier-film/`](../.claude/skills/tier-film/SKILL.md)), and adjust a single tier in the film detail modal; [`scripts/cast-tiers/`](scripts/cast-tiers/README.md) tiered the existing collection.
 
 ## Scripts
 

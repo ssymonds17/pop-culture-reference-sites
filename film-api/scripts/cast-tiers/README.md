@@ -1,6 +1,6 @@
 # Cast tiers
 
-Scripts that tiered the cast of every watched film with Claude Code agents. Tier meanings and points are in the [film-api README](../../README.md#keeping-stats-in-step). Newly watched films are tiered by hand in the film detail modal, so these scripts are only needed to re-judge the collection.
+Scripts that tiered the cast of every watched film with Claude Code agents. Tier meanings and points are in the [film-api README](../../README.md#keeping-stats-in-step). To tier one film, such as a newly watched one, run the `tier-film` Claude Code skill ([`.claude/skills/tier-film/`](../../../.claude/skills/tier-film/SKILL.md)), which uses `single-film.mjs`. The pipeline below is only needed to re-judge the whole collection.
 
 Run from `film-api/`. Agent output goes to `scripts/cast-tiers/runs/`, which is gitignored.
 
