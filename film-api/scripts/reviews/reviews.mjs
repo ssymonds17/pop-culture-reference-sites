@@ -1,4 +1,4 @@
-export const USAGE = `Usage (from film-api):
+const USAGE = `Usage (from film-api):
   node --env-file=.env scripts/reviews/review-films.mjs list
   node --env-file=.env scripts/reviews/review-films.mjs get <film id>
   node --env-file=.env scripts/reviews/review-films.mjs write <film id> <review file> [--dry-run]`

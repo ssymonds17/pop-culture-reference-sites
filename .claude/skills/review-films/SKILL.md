@@ -23,7 +23,7 @@ Delete it (`rm -rf <dir>`) whenever the session ends, for any reason.
 node --env-file=.env scripts/reviews/review-films.mjs list
 ```
 
-It prints JSON. Run it again each time you show the list; never reuse an earlier list. Show the films as a numbered list (`1. Title (year), rated N`), then `0. End the session`.
+It prints JSON. Run it again each time you show the list; never reuse an earlier list. If `list` or `get` fails, report the error as printed and end the session. Show the films as a numbered list (`1. Title (year), rated N`), then `0. End the session`.
 
 - No films: say every watched film has a review and end the session.
 - The user picks `0`: end the session.
@@ -77,7 +77,7 @@ Write the approved draft, exactly as shown, to `<dir>/<film id>.md`, then:
 node --env-file=.env scripts/reviews/review-films.mjs write <film id> <dir>/<film id>.md
 ```
 
-It trims the text, refuses a film that already has a review, sends `PATCH /film/{id}` with the review, and fetches the film again to check what was saved.
+It cleans up the whitespace (line endings, trailing spaces, blank lines at each end), refuses a film that already has a review, sends `PATCH /film/{id}` with the review, and fetches the film again to check what was saved.
 
 - Success: say so and go back to step 2.
 - "Refused: … already has a review": the film got a review elsewhere. Tell the user and go back to step 2.
