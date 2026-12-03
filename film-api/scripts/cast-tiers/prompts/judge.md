@@ -15,6 +15,11 @@ Tiers:
 Rules:
 - Judge the part, not the actor's fame or billing position. Billing is a hint you may
   overrule.
+- Judge what the character does on screen: their scenes, lines and actions. A character who
+  moves the plot only through what happens to them, or through how another character reacts
+  to them, is judged on their own part. A short part can still be major when the character
+  drives the scenes they are in and has a storyline of their own, for example Hopkins in The
+  Silence of the Lambs.
 - The type of character never decides the tier. An antagonist, love interest, partner or
   mentor is a lead when the film is as much their story as the protagonist's, and may be
   supporting or minor when their part is small.

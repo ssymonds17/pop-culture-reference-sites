@@ -12,7 +12,7 @@ Write:
 1. A plot summary of 150-300 words that names the characters involved.
 2. For each cast member, in billing order:
    - Actor and character
-   - What the character does in the story, in one to three sentences
+   - What the character does on screen, in one to three sentences
    - How much of the film they are in: throughout / a large part / several scenes /
      one or two scenes / unknown
    - Any lead or supporting acting award nominations for this role
