@@ -166,6 +166,8 @@ node --env-file=.env scripts/backfill-tmdb-credits.mjs --dry-run --limit=5
 node --env-file=.env scripts/backfill-film-search-titles.mjs --dry-run
 ```
 
+Review watched films that have no review with the `review-films` Claude Code skill ([`.claude/skills/review-films/`](../.claude/skills/review-films/SKILL.md)), which uses [`scripts/reviews/`](scripts/reviews/README.md) through the API.
+
 ## Development
 
 Run tests:
