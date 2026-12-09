@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      film: ${{ steps.diff.outputs.film }}
+      film-api: ${{ steps.diff.outputs.film-api }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A failed diff, such as after a force-push, runs both jobs
+          if ! files=$(git diff --name-only "$BASE" HEAD); then
+            echo "film=true" >> "$GITHUB_OUTPUT"
+            echo "film-api=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          shared='^(\.nvmrc|\.github/workflows/ci\.yml)$'
+          for app in film film-api; do
+            if grep -qE "^$app/|$shared" <<< "$files"; then
+              echo "$app=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$app=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+  film:
+    needs: changes
+    if: needs.changes.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: film
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: film/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+
+  film-api:
+    needs: changes
+    if: needs.changes.outputs.film-api == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: film-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: film-api/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run test:scripts
+      - run: npm run build:all
+      - run: npm run synth
+        env:
+          # Dummy values: synth needs them set, and CI never deploys
+          MONGODB_URI: mongodb://ci.invalid/film
+          TMDB_API_KEY: ci-dummy
+          CLERK_SECRET_KEY: ci-dummy
+          OMDB_API_KEY: ci-dummy
