@@ -1036,6 +1036,36 @@ describe("PersonFilmsModal", () => {
       expect(onFilmsAdded).toHaveBeenCalledTimes(1)
     })
 
+    it("should not tell the page behind again when it passes a new callback after the modal closed", async () => {
+      mockApi([otherFilm()])
+      const onFilmsAdded = jest.fn()
+      const { user, rerender } = await addAliensOnPage(onFilmsAdded)
+      await screen.findByText("In collection")
+      await user.click(screen.getByRole("button", { name: "Close" }))
+
+      const nextOnFilmsAdded = jest.fn()
+      rerender(<ModalOnPage onFilmsAdded={nextOnFilmsAdded} />)
+
+      expect(onFilmsAdded).toHaveBeenCalledTimes(1)
+      expect(nextOnFilmsAdded).not.toHaveBeenCalled()
+    })
+
+    it("should wait for the close when the page behind passes a new callback while the modal is open", async () => {
+      mockApi([otherFilm()])
+      const onFilmsAdded = jest.fn()
+      const { user, rerender } = await addAliensOnPage(onFilmsAdded)
+      await screen.findByText("In collection")
+
+      const nextOnFilmsAdded = jest.fn()
+      rerender(<ModalOnPage onFilmsAdded={nextOnFilmsAdded} />)
+      expect(onFilmsAdded).not.toHaveBeenCalled()
+      expect(nextOnFilmsAdded).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole("button", { name: "Close" }))
+      expect(onFilmsAdded).not.toHaveBeenCalled()
+      expect(nextOnFilmsAdded).toHaveBeenCalledTimes(1)
+    })
+
     it("should tell the page behind when closed by clicking the backdrop", async () => {
       mockApi([otherFilm()])
       const onFilmsAdded = jest.fn()

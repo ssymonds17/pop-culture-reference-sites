@@ -1,0 +1,7 @@
+{
+  "extends": "next/core-web-vitals",
+  "rules": {
+    // TMDB serves images at the requested size, so next/image optimisation adds host usage for little gain
+    "@next/next/no-img-element": "off"
+  }
+}

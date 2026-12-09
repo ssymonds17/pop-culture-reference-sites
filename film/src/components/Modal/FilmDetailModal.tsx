@@ -103,6 +103,7 @@ export default function FilmDetailModal({
       setReviewText(film.review || "")
       setError(null)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, film?._id])
 
   // Reset the rating feedback and unsaved tiers whenever the modal opens or switches film

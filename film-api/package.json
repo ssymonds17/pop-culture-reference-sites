@@ -28,6 +28,7 @@
     "build:get-top-films": "esbuild lambda/get-top-films.ts --bundle --platform=node --target=node22.11.0 --outfile=build/apps/get-top-films/index.js",
     "build:update-top-films": "esbuild lambda/update-top-films.ts --bundle --platform=node --target=node22.11.0 --outfile=build/apps/update-top-films/index.js",
     "test": "jest",
+    "test:scripts": "node --test 'scripts/**/*.test.mjs'",
     "cdk": "npx cdk",
     "synth": "rm -rf ./build/cdk.out && npx cdk synth -q -o ./build/cdk.out",
     "synth-vars": "npx dotenv -e .env -- npm run synth",

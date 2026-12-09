@@ -34,7 +34,8 @@ film-api/
 
 Before deploying, ensure you have:
 
-1. **AWS CLI installed and configured**:
+1. **Node.js** at the version that the root `.nvmrc` sets (`nvm use`)
+2. **AWS CLI installed and configured**:
 ```bash
 # Check if AWS CLI is installed
 aws --version
@@ -43,10 +44,10 @@ aws --version
 aws configure
 ```
 
-2. **A MongoDB connection string**
-3. **A TMDb API key**
-4. **The Clerk secret key** for the film app
-5. **AWS account permissions** for Lambda, API Gateway, IAM roles and CloudFormation
+3. **A MongoDB connection string**
+4. **A TMDb API key**
+5. **The Clerk secret key** for the film app
+6. **AWS account permissions** for Lambda, API Gateway, IAM roles and CloudFormation
 
 ### Environment Variables
 
@@ -173,7 +174,8 @@ Review watched films that have no review with the `review-films` Claude Code ski
 Run tests:
 
 ```bash
-npm test
+npm test               # Lambda tests (Jest)
+npm run test:scripts   # script tests (node --test)
 ```
 
 Type-check:
