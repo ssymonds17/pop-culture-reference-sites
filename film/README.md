@@ -26,19 +26,21 @@ A Next.js web application for tracking and rating films, replacing Google Sheets
 
 ## Getting Started
 
-1. Install dependencies:
+1. Use the Node.js version that the root `.nvmrc` sets (`nvm use`).
+
+2. Install dependencies:
 ```bash
 npm install
 ```
 
-2. Create a `.env.local` file (see `.env.local.example`):
+3. Create a `.env.local` file (see `.env.local.example`):
 ```
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your-clerk-publishable-key
 CLERK_SECRET_KEY=your-clerk-secret-key
 NEXT_PUBLIC_API_URL=https://your-api-gateway-url
 ```
 
-3. Run development server:
+4. Run development server:
 ```bash
 npm run dev
 ```
