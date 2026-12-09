@@ -140,7 +140,7 @@ export default function PersonFilmsModal({
       hasUnreportedAddRef.current = false
       onFilmsAdded?.()
     }
-  }, [isOpen])
+  }, [isOpen, onFilmsAdded])
 
   useEffect(() => {
     const key = focusOtherFilmsKeyRef.current
