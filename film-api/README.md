@@ -174,7 +174,8 @@ Review watched films that have no review with the `review-films` Claude Code ski
 Run tests:
 
 ```bash
-npm test
+npm test               # Lambda tests (Jest)
+npm run test:scripts   # script tests (node --test)
 ```
 
 Type-check:
