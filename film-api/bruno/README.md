@@ -94,14 +94,10 @@ Clerk session tokens are short-lived, so fetch a fresh one just before sending t
 
 ### 1. After Deployment
 
-```bash
-cd film-api
-npm run build:all
-npm run synth-vars
-npm run deploy
+Deploy from `main` as the [Deployment Steps](../README.md#deployment-steps) say. Then copy the API Gateway URL from the output:
 
-# Copy the API Gateway URL from the output
-# Example: FilmApiStack.FilmApiEndpointXXXXXX = https://abc123.execute-api.eu-west-1.amazonaws.com/prod/
+```
+FilmApiStack.FilmApiEndpointXXXXXX = https://abc123.execute-api.eu-west-1.amazonaws.com/prod/
 ```
 
 Update the `API_URL` variable in Bruno with this URL.
