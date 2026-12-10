@@ -23,7 +23,7 @@ export class LambdaConstruct extends Construct {
 
     this.function = new lambda.Function(this, id, {
       functionName,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       handler,
       code,
       timeout,

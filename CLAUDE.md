@@ -3,7 +3,7 @@
 Each app is a separate npm project with its own `package.json`. Run each command from its app folder.
 
 - Base branch: `main`.
-- Node 22 (see `.nvmrc`).
+- Node 24 (see `.nvmrc`).
 - Run `npm ci` in the app folder before you run a command. If you do not run `npm ci`, `npx` asks before it downloads a package.
 
 ## Apps
