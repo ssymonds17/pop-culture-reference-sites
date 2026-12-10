@@ -1,5 +1,6 @@
 // Run with `npm run deploy` from film-api. Uses Node built-ins only, because it runs before `npm ci`.
 import { execFileSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
 
 const STEPS = [["ci"], ["run", "build:all"], ["run", "synth-vars"], ["run", "deploy:unguarded"]]
 
@@ -49,4 +50,4 @@ const main = () => {
   }
 }
 
-if (import.meta.main) main()
+if (process.argv[1] === fileURLToPath(import.meta.url)) main()

@@ -12,6 +12,7 @@ describe("findDeployProblem", () => {
   it("tells you to switch to main from a detached HEAD", () => {
     const problems = findDeployProblem({ ...ready, branch: "" })
     assert.equal(problems.length, 1)
+    assert.match(problems[0], /detached HEAD/)
     assert.match(problems[0], /git switch main/)
   })
 
@@ -25,12 +26,15 @@ describe("findDeployProblem", () => {
   it("tells you to commit or remove the changes when the tree is not clean", () => {
     const problems = findDeployProblem({ ...ready, status: "?? notes.txt" })
     assert.equal(problems.length, 1)
+    assert.match(problems[0], /\?\? notes\.txt/)
     assert.match(problems[0], /commit or remove the changes/i)
   })
 
   it("tells you to pull when HEAD is not the same as origin/main", () => {
     const problems = findDeployProblem({ ...ready, head: "def456" })
     assert.equal(problems.length, 1)
+    assert.match(problems[0], /def456/)
+    assert.match(problems[0], /abc123/)
     assert.match(problems[0], /git pull --ff-only/)
   })
 
