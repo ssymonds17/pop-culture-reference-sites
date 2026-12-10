@@ -7,7 +7,7 @@ Backend API for the Film Ratings Application. Built with AWS Lambda, API Gateway
 - **Backend**: AWS Lambda + API Gateway
 - **Database**: MongoDB
 - **Infrastructure**: AWS CDK
-- **Runtime**: Node.js 22
+- **Runtime**: Node.js 24
 - **Auth**: Clerk session tokens on the endpoints that change data
 - **Film data**: The Movie Database (TMDb)
 
