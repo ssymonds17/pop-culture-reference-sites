@@ -23,7 +23,7 @@ film-api/
 │   │   ├── models/   # Mongoose schemas
 │   │   └── services/ # Business logic
 │   └── utils/        # Utility functions
-├── scripts/          # One-off data backfill scripts
+├── scripts/          # Deploy guard and one-off data backfill scripts
 ├── bruno/            # Bruno request collection (see bruno/README.md)
 └── build/            # Compiled Lambda functions
 ```
@@ -64,23 +64,32 @@ The CDK stack refuses to synth if any of the four is missing. It passes the firs
 
 ### Deployment Steps
 
-1. Install dependencies:
+The one stack is production. Deploy only from `main`, after the merge.
+
+1. Merge the PR after its checks pass.
+
+2. In the main checkout, update `main`:
 ```bash
-npm install
+git switch main
+git pull --ff-only
 ```
 
-2. Build the Lambda functions:
+3. In `film-api/`, deploy:
 ```bash
-npm run build:all
-```
-
-3. Synth (loading `.env`) and deploy:
-```bash
-npm run synth-vars
 npm run deploy
 ```
 
 4. Note the API Gateway URL from the deployment output (e.g., `https://xxxxxxxxxx.execute-api.region.amazonaws.com/prod/`)
+
+`npm run deploy` runs the guard `scripts/deploy.mjs`. The guard runs `git fetch origin` first. It stops if the branch is not `main`, if the repo has changes, or if `HEAD` is not `origin/main`. If all checks pass, it runs `npm ci`, `npm run build:all`, `npm run synth-vars` and `npm run deploy:unguarded`. It stops when a step fails.
+
+The guard runs `deploy:unguarded` as its last step. Do not run `deploy:unguarded` yourself.
+
+### Rollback
+
+1. Open a revert PR for the bad change.
+2. Merge it after its checks pass.
+3. Run `npm run deploy` from `main`, as in the Deployment Steps.
 
 ## API Endpoints
 

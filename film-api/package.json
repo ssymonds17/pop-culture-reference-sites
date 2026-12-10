@@ -32,7 +32,8 @@
     "cdk": "npx cdk",
     "synth": "rm -rf ./build/cdk.out && npx cdk synth -q -o ./build/cdk.out",
     "synth-vars": "npx dotenv -e .env -- npm run synth",
-    "deploy": "npx cdk deploy -a ./build/cdk.out"
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:unguarded": "npx cdk deploy -a ./build/cdk.out"
   },
   "devDependencies": {
     "@types/axios": "^0.9.36",
