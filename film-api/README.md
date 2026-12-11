@@ -188,6 +188,8 @@ npm run test:int       # Lambda integration tests against an in-memory MongoDB
 npm run test:scripts   # script tests (node --test)
 ```
 
+The first `npm run test:int` downloads a MongoDB binary of about 80–106 MB to `~/.cache/mongodb-binaries`, so it can take a few minutes.
+
 Type-check:
 
 ```bash
