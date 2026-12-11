@@ -184,6 +184,7 @@ Run tests:
 
 ```bash
 npm test               # Lambda tests (Jest)
+npm run test:int       # Lambda integration tests against an in-memory MongoDB
 npm run test:scripts   # script tests (node --test)
 ```
 

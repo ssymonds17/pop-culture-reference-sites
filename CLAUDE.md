@@ -22,6 +22,7 @@ A file argument is relative to the app folder. "none" means that the app has no 
 | --- | --- | --- | --- | --- |
 | `film` | `npx jest <file>` | `npm test` | `npx tsc --noEmit` | `npm run lint` |
 | `film-api` | `npx jest <file>` | `npm test` | `npx tsc --noEmit` | none |
+| `film-api` integration | `npx jest -c jest.int.config.js <file>` | `npm run test:int` | none | none |
 | `film-api` scripts | `node --test <file>` | `npm run test:scripts` | none | none |
 | `music` | none | none | `npx tsc --noEmit` | `npm run lint` |
 | `music-api` | `npx jest <file>` | `npm test` | `npx tsc --noEmit` | none |
