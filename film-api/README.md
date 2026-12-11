@@ -184,8 +184,12 @@ Run tests:
 
 ```bash
 npm test               # Lambda tests (Jest)
+npm run test:int       # Lambda integration tests against an in-memory MongoDB
 npm run test:scripts   # script tests (node --test)
 ```
+
+`npm ci` runs the `mongodb-memory-server` install script, which downloads a MongoDB binary of about 80–106 MB to `node_modules/.cache/mongodb-memory-server`. If the script does not run, the first `npm run test:int` downloads it to `~/.cache/mongodb-binaries`.
+To change the MongoDB version, change `config.mongodbMemoryServer.version` in `package.json` and the cache key in [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 Type-check:
 
