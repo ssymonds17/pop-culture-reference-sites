@@ -189,7 +189,7 @@ npm run test:scripts   # script tests (node --test)
 ```
 
 The first `npm run test:int` downloads a MongoDB binary of about 80–106 MB to `~/.cache/mongodb-binaries`, so it can take a few minutes.
-To change the MongoDB version, change `config.mongodbMemoryServer.version` in `package.json` and the cache key in `.github/workflows/ci.yml`.
+To change the MongoDB version, change `config.mongodbMemoryServer.version` in `package.json` and the cache key in [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 Type-check:
 

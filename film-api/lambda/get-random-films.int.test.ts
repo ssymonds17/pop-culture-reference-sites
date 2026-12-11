@@ -42,11 +42,11 @@ describe("get-random-films", () => {
   })
 
   it.each([
-    ["no count", undefined, 5],
-    ["count 0", "0", 1],
-    ["count 3", "3", 3],
-    ["count 1000", "1000", 100],
-  ])("should return for %s %i films", async (_label, count, expected) => {
+    [5, "no count", undefined],
+    [1, "count 0", "0"],
+    [3, "count 3", "3"],
+    [100, "count 1000", "1000"],
+  ])("should return %i films for %s", async (expected, _label, count) => {
     await seedOwnedFilms(101)
 
     const films = await getRandomFilms(count === undefined ? undefined : { count })

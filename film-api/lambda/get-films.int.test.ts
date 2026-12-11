@@ -67,7 +67,7 @@ describe("get-films", () => {
     ["owned", "true", ["Owned"]],
     ["owned", "false", ["Watched"]],
   ])("should filter on %s=%s", async (param, value, expected) => {
-    await seedFilm({ title: "Watched", watched: true, rating: 7, owned: false })
+    await seedFilm({ title: "Watched", watched: true, owned: false })
     await seedFilm({ title: "Owned", watched: false, owned: true })
 
     const films = await getFilms({ [param]: value })
