@@ -76,14 +76,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: film-api/package-lock.json
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/mongodb-binaries
           # Keep the version the same as config.mongodbMemoryServer in film-api/package.json
           key: mongodb-binaries-${{ runner.os }}-8.0.40
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run test:int
       - run: npm run test:scripts
       - run: npm run build:all
