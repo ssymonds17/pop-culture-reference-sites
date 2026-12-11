@@ -114,3 +114,5 @@ This application can be deployed to:
 - Any Node.js hosting platform
 
 Make sure to set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in your deployment settings.
+
+Vercel takes the Node.js version from `engines.node` in `package.json`. Keep it on the same major version as the root `.nvmrc`.
