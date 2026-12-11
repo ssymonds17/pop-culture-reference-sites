@@ -62,13 +62,13 @@ describe("get-films", () => {
   })
 
   it.each([
-    ["watched", "true", ["Watched owned"]],
-    ["watched", "false", ["Unwatched"]],
-    ["owned", "true", ["Watched owned"]],
-    ["owned", "false", ["Unwatched"]],
+    ["watched", "true", ["Watched"]],
+    ["watched", "false", ["Owned"]],
+    ["owned", "true", ["Owned"]],
+    ["owned", "false", ["Watched"]],
   ])("should filter on %s=%s", async (param, value, expected) => {
-    await seedFilm({ title: "Watched owned", watched: true, rating: 7, owned: true })
-    await seedFilm({ title: "Unwatched", watched: false, owned: false })
+    await seedFilm({ title: "Watched", watched: true, rating: 7, owned: false })
+    await seedFilm({ title: "Owned", watched: false, owned: true })
 
     const films = await getFilms({ [param]: value })
 

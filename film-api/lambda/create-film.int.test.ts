@@ -13,7 +13,7 @@ jest.mock("./auth", () => ({
       handler(event, "user1"),
 }))
 
-// The handler reads the key when the module loads, so it must be set before requiring it.
+// The handler reads the key at module load, so set it before the require.
 process.env.TMDB_API_KEY = "test-key"
 const { handler } = require("./create-film") as typeof import("./create-film")
 
