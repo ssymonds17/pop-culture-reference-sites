@@ -1,6 +1,6 @@
 import Film from "./mongodb/models/film"
 import { handler } from "./get-random-films"
-import { apiEvent, parseBody, seedDirector, seedFilm } from "./integration/fixtures"
+import { apiEvent, parseBody, seedActor, seedDirector, seedFilm } from "./integration/fixtures"
 
 const getRandomFilms = async (queryStringParameters?: Record<string, string>) => {
   const response = await handler(apiEvent({ queryStringParameters }))
@@ -56,10 +56,11 @@ describe("get-random-films", () => {
 
   it("should leave out the detail fields and join the directors", async () => {
     const director = await seedDirector({ displayName: "Jane Doe" })
+    const actor = await seedActor()
     await seedFilm({
       owned: true,
       directors: [director._id],
-      cast: [{ actor: director._id, order: 0 }],
+      cast: [{ actor: actor._id, order: 0 }],
       productionCompanies: [{ tmdbId: "1", name: "Studio" }],
       tmdbCollection: { tmdbId: "2", name: "Saga" },
     })

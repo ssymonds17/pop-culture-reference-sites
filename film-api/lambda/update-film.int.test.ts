@@ -52,9 +52,10 @@ describe("update-film", () => {
   })
 
   it("should clear a null rating, remove the film from the top films and recalculate", async () => {
-    const { director, film } = await seedCastedFilm({ rating: 9, watched: true })
+    const { director, actor, film } = await seedCastedFilm({ rating: 9, watched: true })
     await TopFilms.create({ filmIds: [film._id] })
     await Director.updateOne({ _id: director._id }, { seenFilms: 1, totalPoints: 10 })
+    await Actor.updateOne({ _id: actor._id }, { seenFilms: 1, totalPoints: 4 })
 
     const response = await updateFilm(film._id, { rating: null })
 
@@ -68,6 +69,7 @@ describe("update-film", () => {
       totalPoints: 0,
     })
     expect(await YearStats.findOne({ year: 2000 }).lean()).toMatchObject({ watchedFilms: 0 })
+    expect(await Actor.findById(actor._id).lean()).toMatchObject({ seenFilms: 0, totalPoints: 0 })
   })
 
   it("should move a film from the 8 tier to the bottom of the 10 tier", async () => {

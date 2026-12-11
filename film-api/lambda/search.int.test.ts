@@ -26,6 +26,10 @@ describe("search", () => {
     expect(await search("bunuel", "director")).toEqual([["director", "Luis Buñuel"]])
   })
 
+  it("should return only directors for the director item type", async () => {
+    expect(await search("amelie", "director")).toEqual([["director", "Amelie Director"]])
+  })
+
   it("should return films and directors but no actors with no item type", async () => {
     expect(await search("amelie")).toEqual([
       ["film", "Amélie"],

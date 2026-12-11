@@ -1,5 +1,5 @@
 import { handler } from "./get-films"
-import { apiEvent, parseBody, seedDirector, seedFilm } from "./integration/fixtures"
+import { apiEvent, parseBody, seedActor, seedDirector, seedFilm } from "./integration/fixtures"
 
 const getFilms = async (queryStringParameters?: Record<string, string>) => {
   const response = await handler(apiEvent({ queryStringParameters }))
@@ -109,9 +109,10 @@ describe("get-films", () => {
 
   it("should leave out the detail fields and populate the directors", async () => {
     const director = await seedDirector({ displayName: "Jane Doe" })
+    const actor = await seedActor()
     await seedFilm({
       directors: [director._id],
-      cast: [{ actor: director._id, order: 0 }],
+      cast: [{ actor: actor._id, order: 0 }],
       productionCompanies: [{ tmdbId: "1", name: "Studio" }],
       tmdbCollection: { tmdbId: "2", name: "Saga" },
     })

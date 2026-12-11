@@ -35,7 +35,7 @@ describe("update-year-stats", () => {
   it("should count unwatched and unrated films in the totals and genres only", async () => {
     await seedFilm({ year: 2000, rating: 9, watched: true, genres: ["Drama"] })
     await seedFilm({ year: 2000, watched: false, genres: ["Drama", "Horror"] })
-    await seedFilm({ year: 2000, watched: true, genres: ["Horror"] })
+    await seedFilm({ year: 2000, watched: true, genres: ["Drama"] })
 
     await updateYearStats(2000)
 
@@ -48,8 +48,8 @@ describe("update-year-stats", () => {
       yearScore: 10,
     })
     expect(yearStats!.topGenres.map(({ genre, count }) => ({ genre, count }))).toEqual([
-      { genre: "Drama", count: 2 },
-      { genre: "Horror", count: 2 },
+      { genre: "Drama", count: 3 },
+      { genre: "Horror", count: 1 },
     ])
   })
 })
