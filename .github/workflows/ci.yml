@@ -76,25 +76,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: film-api/package-lock.json
+      # npm ci runs the mongodb-memory-server postinstall, so it must also see this folder
+      - run: echo "MONGOMS_DOWNLOAD_DIR=${{ runner.temp }}/mongodb-binaries" >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/mongodb-binaries
+          path: ${{ env.MONGOMS_DOWNLOAD_DIR }}
           # Keep the version the same as config.mongodbMemoryServer in film-api/package.json
           key: mongodb-binaries-${{ runner.os }}-8.0.40
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run test:int
-        env:
-          # Set the download folder, so that the cache step above saves the same folder
-          MONGOMS_DOWNLOAD_DIR: ${{ runner.temp }}/mongodb-binaries
-          DEBUG: "MongoMS:*"
-      - name: Diagnostic - find MongoDB binaries
-        if: always()
-        run: |
-          echo "runner.temp=${{ runner.temp }} HOME=$HOME"
-          ls -la "${{ runner.temp }}" || true
-          find / -xdev \( -name 'mongod-*' -o -name 'mongodb-binaries' \) 2>/dev/null | head -50
       - run: npm run test:scripts
       - run: npm run build:all
       - run: npm run synth
