@@ -10,9 +10,11 @@ const handler = async (event: any) => {
       throw new Error("Year is missing")
     }
 
+    const yearNumber = parseIntParam("year", year)
+
     await connectToDatabase()
 
-    const yearStats = await getYearStats(parseIntParam("year", year))
+    const yearStats = await getYearStats(yearNumber)
 
     if (!yearStats) {
       return createApiResponse(404, {

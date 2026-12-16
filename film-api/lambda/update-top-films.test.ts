@@ -101,6 +101,7 @@ describe("update-top-films handler", () => {
   it.each([
     ["not valid JSON", "{not json"],
     ["empty", undefined],
+    ["empty from API Gateway", null],
   ])("should return 400 when the body is %s", async (_case, body) => {
     await handler({ body })
 
@@ -108,6 +109,13 @@ describe("update-top-films handler", () => {
     expect(mockCreateApiResponse).toHaveBeenCalledWith(400, {
       message: "Request body must be valid JSON",
     })
+  })
+
+  it("should return 400 when the body is null", async () => {
+    await handler({ body: "null" })
+
+    expect(mockConnectToDatabase).not.toHaveBeenCalled()
+    expect(mockCreateApiResponse).toHaveBeenCalledWith(400, { message: "filmIds array is required" })
   })
 
   it("should return 502 without the error text when the database fails", async () => {

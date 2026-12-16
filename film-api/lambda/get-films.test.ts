@@ -5,6 +5,7 @@ import * as utils from "./utils"
 jest.mock("./mongodb")
 jest.mock("./utils")
 
+const mockConnectToDatabase = mongodb.connectToDatabase as jest.Mock
 const mockGetFilms = mongodb.getFilms as jest.Mock
 const mockCreateApiResponse = utils.createApiResponse as jest.Mock
 const mockLogger = utils.logger as any
@@ -74,6 +75,7 @@ describe("get-films handler", () => {
     async (name) => {
       await query({ [name]: "abc" })
 
+      expect(mockConnectToDatabase).not.toHaveBeenCalled()
       expect(mockGetFilms).not.toHaveBeenCalled()
       expect(mockCreateApiResponse).toHaveBeenCalledWith(400, {
         message: `${name} must be a number`,

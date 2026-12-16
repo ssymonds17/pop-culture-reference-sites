@@ -10,7 +10,7 @@ import { BadRequestError } from "./bad-request"
 
 const parseBody = (body: string | undefined) => {
   try {
-    return JSON.parse(body as string)
+    return JSON.parse(body ?? "")
   } catch {
     throw new BadRequestError("Request body must be valid JSON")
   }
@@ -18,7 +18,7 @@ const parseBody = (body: string | undefined) => {
 
 const handlerImpl = async (event: any, _userId: string) => {
   try {
-    const { filmIds } = parseBody(event.body)
+    const { filmIds } = parseBody(event.body) ?? {}
 
     if (!filmIds || !Array.isArray(filmIds)) {
       throw new BadRequestError("filmIds array is required")

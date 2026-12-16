@@ -15,7 +15,12 @@ Object.assign(process.env, {
 
 const require = createRequire(import.meta.url)
 const appsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "build", "apps")
-const bundles = existsSync(appsDir) ? readdirSync(appsDir).sort() : []
+const bundles = existsSync(appsDir)
+  ? readdirSync(appsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort()
+  : []
 
 describe("Lambda bundles", () => {
   it("finds bundles in build/apps (run npm run build:all first)", () => {

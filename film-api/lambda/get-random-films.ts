@@ -4,8 +4,6 @@ import { BadRequestError, parseIntParam } from "./bad-request"
 
 const handler = async (event: any) => {
   try {
-    await connectToDatabase()
-
     const filters: any = {}
 
     if (event.queryStringParameters) {
@@ -27,6 +25,8 @@ const handler = async (event: any) => {
         filters.count = parseIntParam("count", params.count)
       }
     }
+
+    await connectToDatabase()
 
     const films = await getRandomFilms(filters)
 

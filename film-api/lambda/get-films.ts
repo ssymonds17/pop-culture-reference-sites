@@ -4,8 +4,6 @@ import { BadRequestError, parseIntParam } from "./bad-request"
 
 const handler = async (event: any) => {
   try {
-    await connectToDatabase()
-
     const filters: any = {}
 
     if (event.queryStringParameters) {
@@ -43,6 +41,8 @@ const handler = async (event: any) => {
         filters.hasReview = params.hasReview === "true"
       }
     }
+
+    await connectToDatabase()
 
     const films = await getFilms(filters)
 

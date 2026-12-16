@@ -5,6 +5,7 @@ import * as utils from "./utils"
 jest.mock("./mongodb")
 jest.mock("./utils")
 
+const mockConnectToDatabase = mongodb.connectToDatabase as jest.Mock
 const mockGetYearStats = mongodb.getYearStats as jest.Mock
 const mockCreateApiResponse = utils.createApiResponse as jest.Mock
 const mockLogger = utils.logger as any
@@ -40,6 +41,7 @@ describe("get-year handler", () => {
   it("should return 400 without a query when the year is not a number", async () => {
     await handler({ pathParameters: { year: "abc" } })
 
+    expect(mockConnectToDatabase).not.toHaveBeenCalled()
     expect(mockGetYearStats).not.toHaveBeenCalled()
     expect(mockCreateApiResponse).toHaveBeenCalledWith(400, { message: "year must be a number" })
   })
