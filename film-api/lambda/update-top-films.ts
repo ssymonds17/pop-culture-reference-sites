@@ -6,17 +6,25 @@ import {
   getEligibleFilmIdsByTier,
 } from "./mongodb"
 import Film, { FilmDocument } from "./mongodb/models/film"
+import { BadRequestError } from "./bad-request"
+
+const parseBody = (body: string | undefined) => {
+  try {
+    return JSON.parse(body ?? "")
+  } catch {
+    throw new BadRequestError("Request body must be valid JSON")
+  }
+}
 
 const handlerImpl = async (event: any, _userId: string) => {
   try {
-    const body = JSON.parse(event.body)
-    const { filmIds } = body
+    const { filmIds } = parseBody(event.body) ?? {}
 
     if (!filmIds || !Array.isArray(filmIds)) {
-      throw new Error("filmIds array is required")
+      throw new BadRequestError("filmIds array is required")
     }
     if (filmIds.length === 0) {
-      throw new Error("filmIds array cannot be empty")
+      throw new BadRequestError("filmIds array cannot be empty")
     }
 
     await connectToDatabase()
@@ -28,23 +36,18 @@ const handlerImpl = async (event: any, _userId: string) => {
     const submittedSet = new Set(filmIds.map((id: any) => id.toString()))
 
     if (submittedSet.size !== filmIds.length) {
-      throw new Error("Duplicate film IDs found in the submitted list")
+      throw new BadRequestError("Duplicate film IDs found in the submitted list")
     }
     if (submittedSet.size !== eligibleSet.size) {
-      throw new Error(
+      throw new BadRequestError(
         `Film count mismatch: expected ${eligibleSet.size} eligible films, got ${submittedSet.size}`
       )
     }
     for (const id of filmIds) {
       if (!eligibleSet.has(id.toString())) {
-        throw new Error(
+        throw new BadRequestError(
           `Film ${id} is not eligible (must be rated 8, 9, or 10)`
         )
-      }
-    }
-    for (const id of eligibleIds) {
-      if (!submittedSet.has(id)) {
-        throw new Error(`Missing eligible film ${id} in the submitted list`)
       }
     }
 
@@ -59,7 +62,7 @@ const handlerImpl = async (event: any, _userId: string) => {
     for (let i = 0; i < filmIds.length; i++) {
       const rating = ratingById.get(filmIds[i].toString()) ?? 0
       if (rating > previousRating) {
-        throw new Error(
+        throw new BadRequestError(
           `Tier ordering violated at index ${i}: a ${rating}-rated film cannot appear below a ${previousRating}-rated film`
         )
       }
@@ -77,12 +80,11 @@ const handlerImpl = async (event: any, _userId: string) => {
       message: "Successfully updated top films rankings",
     })
   } catch (error) {
+    if (error instanceof BadRequestError) {
+      return createApiResponse(400, { message: error.message })
+    }
     logger.error(`Error updating top films: ${error}`)
-    const statusCode = error instanceof Error && error.message ? 400 : 500
-    return createApiResponse(statusCode, {
-      message:
-        error instanceof Error ? error.message : "Could not update top films",
-    })
+    return createApiResponse(502, { message: "Could not update top films" })
   }
 }
 

@@ -1,5 +1,6 @@
 import { createApiResponse, logger } from "./utils"
 import axios from "axios"
+import { BadRequestError } from "./bad-request"
 
 const TMDB_API_KEY = process.env.TMDB_API_KEY
 const TMDB_BASE_URL = "https://api.themoviedb.org/3"
@@ -22,7 +23,7 @@ const handler = async (event: any) => {
     const year = event.queryStringParameters?.year
 
     if (!query) {
-      throw new Error("Query parameter is required")
+      throw new BadRequestError("Query parameter is required")
     }
 
     if (!TMDB_API_KEY) {
@@ -53,6 +54,9 @@ const handler = async (event: any) => {
       count: results.length,
     })
   } catch (error) {
+    if (error instanceof BadRequestError) {
+      return createApiResponse(400, { message: error.message })
+    }
     logger.error(`Error searching TMDB: ${error}`)
     return createApiResponse(502, {
       message: "Could not search TMDB",

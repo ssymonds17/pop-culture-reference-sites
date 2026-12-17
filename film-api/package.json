@@ -30,6 +30,7 @@
     "test": "jest",
     "test:int": "jest -c jest.int.config.js",
     "test:scripts": "node --test 'scripts/**/*.test.mjs'",
+    "test:bundles": "node --test scripts/smoke-bundles.mjs",
     "cdk": "npx cdk",
     "synth": "rm -rf ./build/cdk.out && npx cdk synth -q -o ./build/cdk.out",
     "synth-vars": "npx dotenv -e .env -- npm run synth",

@@ -89,6 +89,7 @@ jobs:
       - run: npm run test:int
       - run: npm run test:scripts
       - run: npm run build:all
+      - run: npm run test:bundles
       - run: npm run synth
         env:
           # Dummy values: synth needs them set, and CI never deploys
