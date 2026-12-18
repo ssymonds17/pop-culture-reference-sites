@@ -67,7 +67,7 @@ describe("years service", () => {
       return (mockYearStats.findOneAndUpdate as jest.Mock).mock.calls[0][1]
     }
 
-    it("should sum the points from the best film down, each film worth 0.9 times the one above it", async () => {
+    it("should multiply the points of each film by 0.9 for each rank below the best film", async () => {
       const saved = await saveYearOf([8, 10, 8, 9, 8].map((rating) => ({ watched: true, rating })))
 
       expect(saved.yearScore).toEqual(expect.closeTo(37.1706, 4))

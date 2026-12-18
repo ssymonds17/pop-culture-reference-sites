@@ -13,7 +13,7 @@ const { data: years } = await fetchJson(`${apiUrl}/years`)
 
 for (const { year, yearScore } of years) {
   if (DRY_RUN) {
-    console.log(`${year}: ${yearScore}`)
+    console.log(`${year}: ${yearScore.toFixed(2)}`)
     continue
   }
   const token = await mintToken()
@@ -21,7 +21,7 @@ for (const { year, yearScore } of years) {
     method: "PUT",
     headers: { Authorization: `Bearer ${token}` },
   })
-  console.log(`${year}: ${yearScore} → ${updated.yearScore}`)
+  console.log(`${year}: ${yearScore.toFixed(2)} → ${updated.yearScore.toFixed(2)}`)
 }
 
 console.log(`\n${years.length} years${DRY_RUN ? " (dry run, nothing written)" : " recalculated"}`)
