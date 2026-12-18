@@ -43,7 +43,7 @@ describe("years service", () => {
           totalScore: 6,
           filmsRated6Plus: 1,
           percentRated6Plus: 50,
-          yearScore: 3,
+          yearScore: 6,
           topGenres: [
             { genre: "Drama", count: 2 },
             { genre: "Crime", count: 1 },
@@ -52,6 +52,31 @@ describe("years service", () => {
         }),
         { upsert: true, new: true },
       )
+    })
+
+    const saveYearOf = async (films: Array<{ watched: boolean; rating?: number }>) => {
+      mockFilm.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(films.map((f) => ({ ...f, genres: [] }))),
+        }),
+      }) as any
+      mockYearStats.findOneAndUpdate = jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({}),
+      }) as any
+      await updateYearStats(1999)
+      return (mockYearStats.findOneAndUpdate as jest.Mock).mock.calls[0][1]
+    }
+
+    it("should sum the points from the best film down, each film worth 0.9 times the one above it", async () => {
+      const saved = await saveYearOf([8, 10, 8, 9, 8].map((rating) => ({ watched: true, rating })))
+
+      expect(saved.yearScore).toEqual(expect.closeTo(37.1706, 4))
+    })
+
+    it("should not lower the score for films rated 5 or less", async () => {
+      const saved = await saveYearOf([5, 3, 1, 9, 7].map((rating) => ({ watched: true, rating })))
+
+      expect(saved.yearScore).toEqual(expect.closeTo(12.7, 4))
     })
   })
 })

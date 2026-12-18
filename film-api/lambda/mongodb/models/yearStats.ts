@@ -5,10 +5,10 @@ export interface YearStatsDocument extends mongoose.Document {
   totalFilms: number // Total films for year
   watchedFilms: number // Watched count
   averageRating?: number // Average of watched films
-  totalScore: number // Sum of all ratings
+  totalScore: number // Sum of points
   filmsRated6Plus: number // Count of films rated 6+
   percentRated6Plus: number // (filmsRated6Plus / watchedFilms) * 100
-  yearScore: number // totalScore * (percentRated6Plus / 100)
+  yearScore: number // Sum of points, highest first, each × RANK_DECAY ** rank
   ratingDistribution: {
     rating1: number
     rating2: number
