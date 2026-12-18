@@ -14,7 +14,8 @@ docs {
   Returns year statistics for all years, sorted by yearScore (descending).
 
   Year score formula:
-  yearScore = totalScore × (percentRated6Plus / 100)
+  yearScore = sum of (points × 0.9^rank) over the watched films, sorted by points, highest first
+  (rank 0 for the best film)
 
   Each year includes:
   - totalFilms, watchedFilms

@@ -1,5 +1,8 @@
 import YearStats, { YearStatsData } from "../models/yearStats"
 import Film from "../models/film"
+import { POINTS_BY_RATING } from "../models/ratingPoints"
+
+const RANK_DECAY = 0.9
 
 export const getYears = async () => {
   return YearStats.find({}).sort({ yearScore: -1 }).exec()
@@ -16,22 +19,8 @@ export const updateYearStats = async (year: number) => {
   const watchedFilms = films.filter((f) => f.watched && f.rating)
   const watchedCount = watchedFilms.length
 
-  // Calculate weighted score: 6=1pt, 7=3pts, 8=6pts, 9=10pts, 10=15pts
-  const getPointsForRating = (rating: number): number => {
-    switch (rating) {
-      case 6: return 1
-      case 7: return 3
-      case 8: return 6
-      case 9: return 10
-      case 10: return 15
-      default: return 0
-    }
-  }
-
-  const totalScore = watchedFilms.reduce(
-    (sum, f) => sum + getPointsForRating(f.rating || 0),
-    0
-  )
+  const points = watchedFilms.map((f) => POINTS_BY_RATING[f.rating as number] ?? 0)
+  const totalScore = points.reduce((sum, p) => sum + p, 0)
 
   const sumOfRatings = watchedFilms.reduce(
     (sum, f) => sum + (f.rating || 0),
@@ -74,7 +63,9 @@ export const updateYearStats = async (year: number) => {
   const percentRated6Plus =
     watchedCount > 0 ? (filmsRated6Plus / watchedCount) * 100 : 0
 
-  const yearScore = totalScore * (percentRated6Plus / 100)
+  const yearScore = points
+    .sort((a, b) => b - a)
+    .reduce((sum, p, rank) => sum + p * RANK_DECAY ** rank, 0)
 
   // Calculate top genres
   const genreCounts: Record<string, number> = {}
