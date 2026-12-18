@@ -1,3 +1,5 @@
+import { POINTS_BY_RATING } from "./ratingPoints"
+
 export interface RatingCounts {
   rating1: number
   rating2: number
@@ -39,8 +41,6 @@ export const personStatsSchemaFields = {
   },
   totalPoints: { type: Number, default: 0 },
 }
-
-const POINTS_BY_RATING: Record<number, number> = { 6: 1, 7: 3, 8: 6, 9: 10, 10: 15 }
 
 export const calculatePersonStats = (
   films: Array<{ watched?: boolean; rating?: number; pointsWeight?: number }>,
