@@ -54,7 +54,15 @@ jest.mock('@/components/Years/YearDetails', () => ({
 
 const mockAxiosGet = axios.get as jest.Mock
 
-const year = (yearNumber: number, yearScore: number) => ({ _id: `year${yearNumber}`, year: yearNumber, yearScore })
+const year = (yearNumber: number, yearScore: number, extra: Partial<YearStats> = {}) => ({
+  _id: `year${yearNumber}`,
+  year: yearNumber,
+  yearScore,
+  ...extra,
+})
+
+const chartYears = () =>
+  screen.getAllByRole('button', { name: /^Chart / }).map((button) => button.textContent?.replace('Chart ', ''))
 
 const deferred = () => {
   let resolve!: (value: unknown) => void
@@ -117,5 +125,88 @@ describe('YearsPage', () => {
     await act(async () => first.resolve({ data: { data: [year(1979, 8)] } }))
 
     expect(screen.getByText('1979 score 9')).toBeInTheDocument()
+  })
+
+  it('should sort by year, newest first, by default', async () => {
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 9), year(1986, 7), year(1982, 5)] } })
+
+    render(<YearsPage />)
+
+    await screen.findByRole('button', { name: 'Chart 1979' })
+    expect(chartYears()).toEqual(['1986', '1982', '1979'])
+    expect(screen.getByRole('button', { name: 'Year' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('should sort the chart high to low, with the earlier year first in a tie', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({
+      data: { data: [year(1986, 7), year(1979, 5), year(1990, 9), year(1982, 7)] },
+    })
+    render(<YearsPage />)
+    await screen.findByRole('button', { name: 'Chart 1979' })
+
+    await user.click(screen.getByRole('button', { name: 'High to low' }))
+
+    expect(chartYears()).toEqual(['1990', '1982', '1986', '1979'])
+    expect(screen.getByRole('button', { name: 'High to low' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('should sort the chart low to high, with the earlier year first in a tie', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({
+      data: { data: [year(1986, 7), year(1979, 9), year(1990, 5), year(1982, 7)] },
+    })
+    render(<YearsPage />)
+    await screen.findByRole('button', { name: 'Chart 1979' })
+
+    await user.click(screen.getByRole('button', { name: 'Low to high' }))
+
+    expect(chartYears()).toEqual(['1990', '1982', '1986', '1979'])
+  })
+
+  it('should put a year with no average rating last in both value sorts', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          year(1979, 6, { averageRating: 7.5 }),
+          year(1982, 4),
+          year(1986, 5, { averageRating: 6.25 }),
+        ],
+      },
+    })
+    render(<YearsPage />)
+    await screen.findByRole('button', { name: 'Chart 1979' })
+    await user.click(screen.getByRole('button', { name: 'Avg Rating' }))
+
+    await user.click(screen.getByRole('button', { name: 'High to low' }))
+    expect(chartYears()).toEqual(['1979', '1986', '1982'])
+
+    await user.click(screen.getByRole('button', { name: 'Low to high' }))
+    expect(chartYears()).toEqual(['1986', '1979', '1982'])
+  })
+
+  it('should keep the sort when the metric changes, and sort by the new metric', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          year(1979, 9, { totalFilms: 3 }),
+          year(1982, 7, { totalFilms: 12 }),
+          year(1986, 5, { totalFilms: 8 }),
+        ],
+      },
+    })
+    render(<YearsPage />)
+    await screen.findByRole('button', { name: 'Chart 1979' })
+    await user.click(screen.getByRole('button', { name: 'High to low' }))
+    expect(chartYears()).toEqual(['1979', '1982', '1986'])
+
+    await user.click(screen.getByRole('button', { name: 'Total Films' }))
+
+    expect(chartYears()).toEqual(['1982', '1986', '1979'])
+    expect(screen.getByRole('button', { name: 'Total Films' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Year Score' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'High to low' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

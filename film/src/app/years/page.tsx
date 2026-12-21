@@ -41,6 +41,29 @@ const METRICS: Metric[] = [
   { key: "percentRated6Plus", label: "% Above 6", color: "#ec4899", format: (v) => `${v.toFixed(1)}%` },
 ]
 
+type SortOrder = "year" | "desc" | "asc"
+
+const SORT_OPTIONS: { key: SortOrder; label: string }[] = [
+  { key: "year", label: "Year" },
+  { key: "desc", label: "High to low" },
+  { key: "asc", label: "Low to high" },
+]
+
+function sortYears(years: YearStats[], metricKey: MetricKey, sort: SortOrder): YearStats[] {
+  return [...years].sort((a, b) => {
+    if (sort === "year") return b.year - a.year
+    const aValue = a[metricKey]
+    const bValue = b[metricKey]
+    if (aValue == null || bValue == null) {
+      if (aValue != null) return -1
+      if (bValue != null) return 1
+    } else if (aValue !== bValue) {
+      return sort === "asc" ? aValue - bValue : bValue - aValue
+    }
+    return a.year - b.year
+  })
+}
+
 export default function YearsPage() {
   return (
     <ProtectedRoute>
@@ -55,6 +78,7 @@ function Years() {
   const [error, setError] = useState<string | null>(null)
   const [selectedYear, setSelectedYear] = useState<YearStats | null>(null)
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("yearScore")
+  const [sortOrder, setSortOrder] = useState<SortOrder>("year")
   const detailsRef = useRef<HTMLDivElement>(null)
 
   // Only the latest refresh may update the stats, so an earlier one landing late cannot undo an edit
@@ -97,8 +121,7 @@ function Years() {
     }
   }
 
-  // Chart runs left-to-right by year; the API returns them ordered by score
-  const chartData = [...years].sort((a, b) => a.year - b.year)
+  const chartData = sortYears(years, selectedMetric, sortOrder)
 
   // Fire on a click anywhere in a year's column (via the chart's activeLabel) so
   // years with a 0 score — which have no bar to click — can still be opened
@@ -143,24 +166,48 @@ function Years() {
         </div>
       ) : (
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              Metric:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {METRICS.map((metric) => (
-                <button
-                  key={metric.key}
-                  onClick={() => setSelectedMetric(metric.key)}
-                  className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                    selectedMetric === metric.key
-                      ? "bg-film-700 text-white"
-                      : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                  }`}
-                >
-                  {metric.label}
-                </button>
-              ))}
+          <div className="mb-4 flex flex-wrap gap-x-6 gap-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Metric:
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {METRICS.map((metric) => (
+                  <button
+                    key={metric.key}
+                    onClick={() => setSelectedMetric(metric.key)}
+                    aria-pressed={selectedMetric === metric.key}
+                    className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
+                      selectedMetric === metric.key
+                        ? "bg-film-700 text-white"
+                        : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                    }`}
+                  >
+                    {metric.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Sort:
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {SORT_OPTIONS.map((option) => (
+                  <button
+                    key={option.key}
+                    onClick={() => setSortOrder(option.key)}
+                    aria-pressed={sortOrder === option.key}
+                    className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
+                      sortOrder === option.key
+                        ? "bg-film-700 text-white"
+                        : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={420}>
