@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axios from 'axios'
 import YearsPage from './years/page'
@@ -14,31 +14,6 @@ const mockUseUser = jest.fn()
 jest.mock('@clerk/nextjs', () => ({
   useUser: () => mockUseUser(),
   SignInButton: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
-// Each year becomes a button that clicks the chart at that year, as a real chart click would
-jest.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  BarChart: ({
-    data,
-    onClick,
-  }: {
-    data: Array<{ year: number }>
-    onClick: (state: { activeLabel: number }) => void
-  }) => (
-    <div>
-      {data.map((entry) => (
-        <button key={entry.year} onClick={() => onClick({ activeLabel: entry.year })}>
-          Chart {entry.year}
-        </button>
-      ))}
-    </div>
-  ),
-  Bar: () => null,
-  CartesianGrid: () => null,
-  Cell: () => null,
-  Tooltip: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
 }))
 jest.mock('@/components/Years/YearDetails', () => ({
   __esModule: true,
@@ -61,8 +36,14 @@ const year = (yearNumber: number, yearScore: number, extra: Partial<YearStats> =
   ...extra,
 })
 
-const chartYears = () =>
-  screen.getAllByRole('button', { name: /^Chart / }).map((button) => button.textContent?.replace('Chart ', ''))
+const tableRow = (yearNumber: number) =>
+  screen.getByRole('button', { name: String(yearNumber) }).closest('tr') as HTMLElement
+
+const tableYears = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getByRole('button').textContent)
 
 const deferred = () => {
   let resolve!: (value: unknown) => void
@@ -98,7 +79,7 @@ describe('YearsPage', () => {
     const user = userEvent.setup()
     mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6), year(1986, 7)] } })
     render(<YearsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Chart 1979' }))
+    await user.click(await screen.findByRole('button', { name: '1979' }))
     expect(screen.getByText('1979 score 6')).toBeInTheDocument()
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
     mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 8), year(1986, 7)] } })
@@ -114,7 +95,7 @@ describe('YearsPage', () => {
     const user = userEvent.setup()
     mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
     render(<YearsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Chart 1979' }))
+    await user.click(await screen.findByRole('button', { name: '1979' }))
     const first = deferred()
     const second = deferred()
     mockAxiosGet.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
@@ -132,36 +113,36 @@ describe('YearsPage', () => {
 
     render(<YearsPage />)
 
-    await screen.findByRole('button', { name: 'Chart 1979' })
-    expect(chartYears()).toEqual(['1986', '1982', '1979'])
+    await screen.findByRole('table')
+    expect(tableYears()).toEqual(['1986', '1982', '1979'])
     expect(screen.getByRole('button', { name: 'Year' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('should sort the chart high to low, with the earlier year first in a tie', async () => {
+  it('should sort high to low, with the earlier year first in a tie', async () => {
     const user = userEvent.setup()
     mockAxiosGet.mockResolvedValueOnce({
       data: { data: [year(1986, 7), year(1979, 5), year(1990, 9), year(1982, 7)] },
     })
     render(<YearsPage />)
-    await screen.findByRole('button', { name: 'Chart 1979' })
+    await screen.findByRole('table')
 
     await user.click(screen.getByRole('button', { name: 'High to low' }))
 
-    expect(chartYears()).toEqual(['1990', '1982', '1986', '1979'])
+    expect(tableYears()).toEqual(['1990', '1982', '1986', '1979'])
     expect(screen.getByRole('button', { name: 'High to low' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('should sort the chart low to high, with the earlier year first in a tie', async () => {
+  it('should sort low to high, with the earlier year first in a tie', async () => {
     const user = userEvent.setup()
     mockAxiosGet.mockResolvedValueOnce({
       data: { data: [year(1986, 7), year(1979, 9), year(1990, 5), year(1982, 7)] },
     })
     render(<YearsPage />)
-    await screen.findByRole('button', { name: 'Chart 1979' })
+    await screen.findByRole('table')
 
     await user.click(screen.getByRole('button', { name: 'Low to high' }))
 
-    expect(chartYears()).toEqual(['1990', '1982', '1986', '1979'])
+    expect(tableYears()).toEqual(['1990', '1982', '1986', '1979'])
   })
 
   it('should put a year with no average rating last in both value sorts', async () => {
@@ -176,14 +157,14 @@ describe('YearsPage', () => {
       },
     })
     render(<YearsPage />)
-    await screen.findByRole('button', { name: 'Chart 1979' })
+    await screen.findByRole('table')
     await user.click(screen.getByRole('button', { name: 'Avg Rating' }))
 
     await user.click(screen.getByRole('button', { name: 'High to low' }))
-    expect(chartYears()).toEqual(['1979', '1986', '1982'])
+    expect(tableYears()).toEqual(['1979', '1986', '1982'])
 
     await user.click(screen.getByRole('button', { name: 'Low to high' }))
-    expect(chartYears()).toEqual(['1986', '1979', '1982'])
+    expect(tableYears()).toEqual(['1986', '1979', '1982'])
   })
 
   it('should keep the sort when the metric changes, and sort by the new metric', async () => {
@@ -198,15 +179,63 @@ describe('YearsPage', () => {
       },
     })
     render(<YearsPage />)
-    await screen.findByRole('button', { name: 'Chart 1979' })
+    await screen.findByRole('table')
     await user.click(screen.getByRole('button', { name: 'High to low' }))
-    expect(chartYears()).toEqual(['1979', '1982', '1986'])
+    expect(tableYears()).toEqual(['1979', '1982', '1986'])
 
     await user.click(screen.getByRole('button', { name: 'Total Films' }))
 
-    expect(chartYears()).toEqual(['1982', '1986', '1979'])
+    expect(tableYears()).toEqual(['1982', '1986', '1979'])
     expect(screen.getByRole('button', { name: 'Total Films' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Year Score' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'High to low' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('should name the table after the metric and label its columns', async () => {
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+
+    render(<YearsPage />)
+
+    const table = await screen.findByRole('table', { name: 'Year Score by year' })
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Year',
+      'Year Score',
+    ])
+  })
+
+  it("should show each value in the metric's format", async () => {
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+
+    render(<YearsPage />)
+
+    await screen.findByRole('table')
+    expect(within(tableRow(1979)).getByText('6.0')).toBeInTheDocument()
+  })
+
+  it('should show a dash for a year with no average rating', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({
+      data: { data: [year(1979, 6, { averageRating: 7.5 }), year(1982, 4)] },
+    })
+    render(<YearsPage />)
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Avg Rating' }))
+
+    expect(within(tableRow(1979)).getByText('7.50')).toBeInTheDocument()
+    expect(within(tableRow(1982)).getByText('-')).toBeInTheDocument()
+  })
+
+  it("should open a year from its table row and mark the row as selected", async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6), year(1986, 7)] } })
+    render(<YearsPage />)
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: '1986' }))
+
+    expect(screen.getByText('1986 score 7')).toBeInTheDocument()
+    expect(tableRow(1986)).toHaveAttribute('aria-current', 'true')
+    expect(tableRow(1979)).not.toHaveAttribute('aria-current')
   })
 })

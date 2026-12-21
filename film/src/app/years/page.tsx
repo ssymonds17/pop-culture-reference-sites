@@ -2,16 +2,6 @@
 
 import { useEffect, useRef, useState } from "react"
 import axios from "axios"
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import { API_ENDPOINTS } from "@/lib/api"
 import { YearStats } from "@/types"
 import Skeleton from "react-loading-skeleton"
@@ -62,6 +52,68 @@ function sortYears(years: YearStats[], metricKey: MetricKey, sort: SortOrder): Y
     }
     return a.year - b.year
   })
+}
+
+interface YearTableProps {
+  years: YearStats[]
+  metric: Metric
+  selectedYear: number | undefined
+  onSelect: (year: YearStats) => void
+}
+
+function YearTable({ years, metric, selectedYear, onSelect }: YearTableProps) {
+  const max = Math.max(0, ...years.map((y) => y[metric.key] ?? 0))
+  return (
+    <table className="w-full text-sm">
+      <caption className="sr-only">{metric.label} by year</caption>
+      <thead>
+        <tr className="bg-gray-800 border-b border-gray-700">
+          <th scope="col" className="w-24 px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">
+            Year
+          </th>
+          <th scope="col" className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase">
+            {metric.label}
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-800">
+        {years.map((yearStats) => {
+          const value = yearStats[metric.key]
+          const isSelected = yearStats.year === selectedYear
+          return (
+            <tr
+              key={yearStats.year}
+              onClick={() => onSelect(yearStats)}
+              aria-current={isSelected ? "true" : undefined}
+              className={`cursor-pointer ${isSelected ? "bg-film-900/50" : "hover:bg-gray-800/50"}`}
+            >
+              <td className="px-4 py-3">
+                {/* No handler: the click, Enter or Space bubbles to the row's onClick */}
+                <button type="button" className="font-medium">
+                  {yearStats.year}
+                </button>
+              </td>
+              <td className="px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 min-w-0" aria-hidden="true">
+                    {value != null && max > 0 && (
+                      <div
+                        className="h-2.5 rounded-r"
+                        style={{ width: `${(value / max) * 100}%`, backgroundColor: metric.color }}
+                      />
+                    )}
+                  </div>
+                  <span className="w-16 shrink-0 text-right tabular-nums">
+                    {value == null ? "-" : metric.format(value)}
+                  </span>
+                </div>
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
 }
 
 export default function YearsPage() {
@@ -121,16 +173,7 @@ function Years() {
     }
   }
 
-  const chartData = sortYears(years, selectedMetric, sortOrder)
-
-  // Fire on a click anywhere in a year's column (via the chart's activeLabel) so
-  // years with a 0 score — which have no bar to click — can still be opened
-  const handleChartClick = (state: { activeLabel?: string | number }) => {
-    const year = state?.activeLabel
-    if (year == null) return
-    const stats = years.find((y) => String(y.year) === String(year))
-    if (stats) setSelectedYear(stats)
-  }
+  const sortedYears = sortYears(years, selectedMetric, sortOrder)
 
   // Bring the panel into view when a different year is picked, not when its stats refresh
   const selectedYearNumber = selectedYear?.year
@@ -153,8 +196,7 @@ function Years() {
       <div>
         <h1 className="text-4xl font-bold mb-2">Year Analysis</h1>
         <p className="text-gray-400">
-          {activeMetric.label} by year. Click a year to see its stats and films
-          below the chart.
+          {activeMetric.label} by year. Select a year to see its stats and films.
         </p>
       </div>
 
@@ -210,52 +252,12 @@ function Years() {
               </div>
             </div>
           </div>
-          <ResponsiveContainer width="100%" height={420}>
-            <BarChart
-              data={chartData}
-              margin={{ top: 10, right: 10, left: 0, bottom: 10 }}
-              onClick={handleChartClick}
-              className="cursor-pointer"
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#374151"
-                vertical={false}
-              />
-              <XAxis dataKey="year" stroke="#9ca3af" tick={{ fontSize: 12 }} />
-              <YAxis stroke="#9ca3af" tick={{ fontSize: 12 }} />
-              <Tooltip
-                cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                contentStyle={{
-                  backgroundColor: "#111827",
-                  border: "1px solid #1f2937",
-                  borderRadius: "0.5rem",
-                }}
-                labelStyle={{ color: "#e5e7eb" }}
-                formatter={(value) => [
-                  value == null ? "-" : activeMetric.format(Number(value)),
-                  activeMetric.label,
-                ]}
-              />
-              <Bar
-                dataKey={activeMetric.key}
-                fill={activeMetric.color}
-                radius={[4, 4, 0, 0]}
-                minPointSize={2}
-                cursor="pointer"
-              >
-                {chartData.map((entry) => (
-                  <Cell
-                    key={entry.year}
-                    fill={activeMetric.color}
-                    fillOpacity={
-                      selectedYear && selectedYear.year !== entry.year ? 0.35 : 1
-                    }
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <YearTable
+            years={sortedYears}
+            metric={activeMetric}
+            selectedYear={selectedYearNumber}
+            onSelect={setSelectedYear}
+          />
         </div>
       )}
 
