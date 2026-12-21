@@ -2,16 +2,6 @@
 
 import { useEffect, useRef, useState } from "react"
 import axios from "axios"
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import { API_ENDPOINTS } from "@/lib/api"
 import { YearStats } from "@/types"
 import Skeleton from "react-loading-skeleton"
@@ -41,6 +31,91 @@ const METRICS: Metric[] = [
   { key: "percentRated6Plus", label: "% Above 6", color: "#ec4899", format: (v) => `${v.toFixed(1)}%` },
 ]
 
+type SortOrder = "year" | "desc" | "asc"
+
+const SORT_OPTIONS: { key: SortOrder; label: string }[] = [
+  { key: "year", label: "Year" },
+  { key: "desc", label: "High to low" },
+  { key: "asc", label: "Low to high" },
+]
+
+function sortYears(years: YearStats[], metricKey: MetricKey, sort: SortOrder): YearStats[] {
+  return [...years].sort((a, b) => {
+    if (sort === "year") return b.year - a.year
+    const aValue = a[metricKey]
+    const bValue = b[metricKey]
+    if (aValue == null || bValue == null) {
+      if (aValue != null) return -1
+      if (bValue != null) return 1
+    } else if (aValue !== bValue) {
+      return sort === "asc" ? aValue - bValue : bValue - aValue
+    }
+    return a.year - b.year
+  })
+}
+
+interface YearTableProps {
+  years: YearStats[]
+  metric: Metric
+  selectedYear: number | undefined
+  onSelect: (year: YearStats) => void
+}
+
+function YearTable({ years, metric, selectedYear, onSelect }: YearTableProps) {
+  const max = Math.max(0, ...years.map((y) => y[metric.key] ?? 0))
+  return (
+    <table className="w-full text-sm">
+      <caption className="sr-only">{metric.label} by year</caption>
+      <thead>
+        <tr className="bg-gray-800 border-b border-gray-700">
+          <th scope="col" className="w-24 px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">
+            Year
+          </th>
+          <th scope="col" className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase">
+            {metric.label}
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-800">
+        {years.map((yearStats) => {
+          const value = yearStats[metric.key]
+          const isSelected = yearStats.year === selectedYear
+          return (
+            <tr
+              key={yearStats.year}
+              onClick={() => onSelect(yearStats)}
+              aria-current={isSelected ? "true" : undefined}
+              className={`cursor-pointer ${isSelected ? "bg-film-900/50" : "hover:bg-gray-800/50"}`}
+            >
+              <td className="px-4 py-3">
+                {/* No handler: the click, Enter or Space bubbles to the row's onClick */}
+                <button type="button" className="font-medium">
+                  {yearStats.year}
+                </button>
+              </td>
+              <td className="px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 min-w-0" aria-hidden="true">
+                    {value != null && max > 0 && (
+                      <div
+                        className="h-2.5 rounded-r"
+                        style={{ width: `${(value / max) * 100}%`, backgroundColor: metric.color }}
+                      />
+                    )}
+                  </div>
+                  <span className="w-16 shrink-0 text-right tabular-nums">
+                    {value == null ? "-" : metric.format(value)}
+                  </span>
+                </div>
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 export default function YearsPage() {
   return (
     <ProtectedRoute>
@@ -55,6 +130,7 @@ function Years() {
   const [error, setError] = useState<string | null>(null)
   const [selectedYear, setSelectedYear] = useState<YearStats | null>(null)
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("yearScore")
+  const [sortOrder, setSortOrder] = useState<SortOrder>("year")
   const detailsRef = useRef<HTMLDivElement>(null)
 
   // Only the latest refresh may update the stats, so an earlier one landing late cannot undo an edit
@@ -97,17 +173,7 @@ function Years() {
     }
   }
 
-  // Chart runs left-to-right by year; the API returns them ordered by score
-  const chartData = [...years].sort((a, b) => a.year - b.year)
-
-  // Fire on a click anywhere in a year's column (via the chart's activeLabel) so
-  // years with a 0 score — which have no bar to click — can still be opened
-  const handleChartClick = (state: { activeLabel?: string | number }) => {
-    const year = state?.activeLabel
-    if (year == null) return
-    const stats = years.find((y) => String(y.year) === String(year))
-    if (stats) setSelectedYear(stats)
-  }
+  const sortedYears = sortYears(years, selectedMetric, sortOrder)
 
   // Bring the panel into view when a different year is picked, not when its stats refresh
   const selectedYearNumber = selectedYear?.year
@@ -130,8 +196,7 @@ function Years() {
       <div>
         <h1 className="text-4xl font-bold mb-2">Year Analysis</h1>
         <p className="text-gray-400">
-          {activeMetric.label} by year. Click a year to see its stats and films
-          below the chart.
+          {activeMetric.label} by year. Select a year to see its stats and films.
         </p>
       </div>
 
@@ -143,72 +208,56 @@ function Years() {
         </div>
       ) : (
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              Metric:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {METRICS.map((metric) => (
-                <button
-                  key={metric.key}
-                  onClick={() => setSelectedMetric(metric.key)}
-                  className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                    selectedMetric === metric.key
-                      ? "bg-film-700 text-white"
-                      : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                  }`}
-                >
-                  {metric.label}
-                </button>
-              ))}
+          <div className="mb-4 flex flex-wrap gap-x-6 gap-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Metric:
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {METRICS.map((metric) => (
+                  <button
+                    key={metric.key}
+                    onClick={() => setSelectedMetric(metric.key)}
+                    aria-pressed={selectedMetric === metric.key}
+                    className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
+                      selectedMetric === metric.key
+                        ? "bg-film-700 text-white"
+                        : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                    }`}
+                  >
+                    {metric.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Sort:
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {SORT_OPTIONS.map((option) => (
+                  <button
+                    key={option.key}
+                    onClick={() => setSortOrder(option.key)}
+                    aria-pressed={sortOrder === option.key}
+                    className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
+                      sortOrder === option.key
+                        ? "bg-film-700 text-white"
+                        : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          <ResponsiveContainer width="100%" height={420}>
-            <BarChart
-              data={chartData}
-              margin={{ top: 10, right: 10, left: 0, bottom: 10 }}
-              onClick={handleChartClick}
-              className="cursor-pointer"
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#374151"
-                vertical={false}
-              />
-              <XAxis dataKey="year" stroke="#9ca3af" tick={{ fontSize: 12 }} />
-              <YAxis stroke="#9ca3af" tick={{ fontSize: 12 }} />
-              <Tooltip
-                cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                contentStyle={{
-                  backgroundColor: "#111827",
-                  border: "1px solid #1f2937",
-                  borderRadius: "0.5rem",
-                }}
-                labelStyle={{ color: "#e5e7eb" }}
-                formatter={(value) => [
-                  value == null ? "-" : activeMetric.format(Number(value)),
-                  activeMetric.label,
-                ]}
-              />
-              <Bar
-                dataKey={activeMetric.key}
-                fill={activeMetric.color}
-                radius={[4, 4, 0, 0]}
-                minPointSize={2}
-                cursor="pointer"
-              >
-                {chartData.map((entry) => (
-                  <Cell
-                    key={entry.year}
-                    fill={activeMetric.color}
-                    fillOpacity={
-                      selectedYear && selectedYear.year !== entry.year ? 0.35 : 1
-                    }
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <YearTable
+            years={sortedYears}
+            metric={activeMetric}
+            selectedYear={selectedYearNumber}
+            onSelect={setSelectedYear}
+          />
         </div>
       )}
 
