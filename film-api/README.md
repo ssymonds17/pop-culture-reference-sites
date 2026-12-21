@@ -162,7 +162,7 @@ A tier reflects how much of the story belongs to the character, not billing or f
 
 ## Scripts
 
-Run from `film-api/` with `.env` in place. Each supports `--dry-run`, skips records that are already up to date, prints the database host it connects to, and is safe to run again.
+Run from `film-api/` with `.env` in place. Each supports `--dry-run` and is safe to run again. The scripts that connect to MongoDB print the database host and skip records that are already up to date.
 
 - **`scripts/backfill-tmdb-credits.mjs`**: Fetches cast, production companies and collection from TMDb for films that have never had them, then recalculates every actor's stats. Run it after changing `TIER_POINTS` to apply the new points to stored stats. With `--extend`, it also tops up stored casts shorter than `MAX_CAST` (`lambda/tmdb-cast.ts`) after the cap is raised, appending only so stored tiers are kept; run `backfill-person-imdb-ids.mjs` afterwards for the new actors. Films TMDb credits fewer people for are fetched again on each `--extend` run. Also accepts `--limit=N` for a spot check, applied to each phase. Needs `TMDB_API_KEY`.
 - **`scripts/backfill-film-search-titles.mjs`**: Sets each film's accent-folded `searchTitle` from its title.
@@ -170,6 +170,7 @@ Run from `film-api/` with `.env` in place. Each supports `--dry-run`, skips reco
 - **`scripts/backfill-person-imdb-ids.mjs`**: Fetches the IMDb person ID from TMDb for every actor and director never looked up, saving null when TMDb has none. New films look these up when they're created, so this covers people added before that and any lookup that failed. Also accepts `--limit=N` (per collection). Needs `TMDB_API_KEY`.
 - **`scripts/cast-tiers/unset-lead.mjs`**: One-off that removes the `cast[].lead` flag that cast tiers replaced.
 - **`scripts/backfill-director-photos.mjs`**: Fetches a TMDb profile photo for every director without one. Also accepts `--limit=N`. Needs `TMDB_API_KEY`.
+- **`scripts/recalculate-year-stats.mjs`**: Recalculates the stats of every year through `PUT /year/{year}/stats`. Run it after a change to the year score formula. You must be signed in on the site.
 
 ```bash
 node --env-file=.env scripts/backfill-tmdb-credits.mjs --dry-run --limit=5

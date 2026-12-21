@@ -23,12 +23,12 @@ describe("update-year-stats", () => {
     const response = await updateYearStats(2000)
 
     expect(response.statusCode).toBe(200)
-    // Points 15 + 6 + 1 + 0; three of the four watched films are rated 6 or more.
+    // Points 15, 6, 1, 0 from the best film down, decayed by rank: 15 + 6 × 0.9 + 1 × 0.81 + 0.
     expect(await YearStats.findOne({ year: 2000 }).lean()).toMatchObject({
       totalScore: 22,
       filmsRated6Plus: 3,
       percentRated6Plus: 75,
-      yearScore: 16.5,
+      yearScore: expect.closeTo(21.21),
     })
   })
 
