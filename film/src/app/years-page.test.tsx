@@ -226,7 +226,7 @@ describe('YearsPage', () => {
     expect(within(tableRow(1982)).getByText('-')).toBeInTheDocument()
   })
 
-  it("should open a year from its table row and mark the row as selected", async () => {
+  it('should open a year from its table row and mark the row as selected', async () => {
     const user = userEvent.setup()
     mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6), year(1986, 7)] } })
     render(<YearsPage />)
@@ -237,5 +237,28 @@ describe('YearsPage', () => {
     expect(screen.getByText('1986 score 7')).toBeInTheDocument()
     expect(tableRow(1986)).toHaveAttribute('aria-current', 'true')
     expect(tableRow(1979)).not.toHaveAttribute('aria-current')
+  })
+
+  it('should open a year from a tap outside its year button', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6), year(1986, 7)] } })
+    render(<YearsPage />)
+    await screen.findByRole('table')
+
+    await user.click(within(tableRow(1979)).getByText('6.0'))
+
+    expect(screen.getByText('1979 score 6')).toBeInTheDocument()
+  })
+
+  it('should treat a value of 0 as a value, not as a missing one', async () => {
+    const user = userEvent.setup()
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1982, 4), year(1979, 0)] } })
+    render(<YearsPage />)
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Low to high' }))
+
+    expect(tableYears()).toEqual(['1979', '1982'])
+    expect(within(tableRow(1979)).getByText('0.0')).toBeInTheDocument()
   })
 })
