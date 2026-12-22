@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { RefObject, useEffect, useRef, useState } from "react"
 import axios from "axios"
 import { API_ENDPOINTS } from "@/lib/api"
 import { YearStats } from "@/types"
@@ -38,6 +38,10 @@ const SORT_OPTIONS: { key: SortOrder; label: string }[] = [
   { key: "desc", label: "High to low" },
   { key: "asc", label: "Low to high" },
 ]
+
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+}
 
 function sortYears(years: YearStats[], metricKey: MetricKey, sort: SortOrder): YearStats[] {
   return [...years].sort((a, b) => {
@@ -116,6 +120,39 @@ function YearTable({ years, metric, selectedYear, onSelect }: YearTableProps) {
   )
 }
 
+function BackToTopButton({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | null> }) {
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const heading = headingRef.current
+    if (!heading) return
+    const observer = new IntersectionObserver((entries) => setVisible(!entries[entries.length - 1].isIntersecting))
+    observer.observe(heading)
+    return () => observer.disconnect()
+  }, [headingRef])
+
+  if (!visible) return null
+
+  const handleClick = () => {
+    window.scrollTo({ top: 0, behavior: scrollBehavior() })
+    // A focus that scrolls would stop the smooth scroll
+    headingRef.current?.focus({ preventScroll: true })
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      aria-label="Back to top"
+      className="fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-film-700 text-white shadow-lg transition-colors hover:bg-film-600"
+    >
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m-7 7l7-7 7 7" />
+      </svg>
+    </button>
+  )
+}
+
 export default function YearsPage() {
   return (
     <ProtectedRoute>
@@ -132,6 +169,7 @@ function Years() {
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("yearScore")
   const [sortOrder, setSortOrder] = useState<SortOrder>("year")
   const detailsRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Only the latest refresh may update the stats, so an earlier one landing late cannot undo an edit
   const latestRefreshRef = useRef(0)
@@ -179,7 +217,7 @@ function Years() {
   const selectedYearNumber = selectedYear?.year
   useEffect(() => {
     if (selectedYearNumber !== undefined) {
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      detailsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })
     }
   }, [selectedYearNumber])
 
@@ -192,9 +230,11 @@ function Years() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-16">
       <div>
-        <h1 className="text-4xl font-bold mb-2">Year Analysis</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-4xl font-bold mb-2 focus:outline-none">
+          Year Analysis
+        </h1>
         <p className="text-gray-400">
           {activeMetric.label} by year. Select a year to see its stats and films.
         </p>
@@ -271,6 +311,8 @@ function Years() {
           />
         )}
       </div>
+
+      <BackToTopButton headingRef={headingRef} />
     </div>
   )
 }
