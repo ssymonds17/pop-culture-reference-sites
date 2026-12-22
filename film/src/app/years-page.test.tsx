@@ -57,11 +57,26 @@ const setReducedMotion = (matches: boolean) => {
   window.matchMedia = jest.fn().mockReturnValue({ matches })
 }
 
+let reportIntersection: (isIntersecting: boolean) => void
+
+class FakeIntersectionObserver {
+  constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+    reportIntersection = (isIntersecting) => callback([{ isIntersecting }])
+  }
+  observe() {}
+  disconnect() {}
+}
+
+const reportHeadingInView = (inView: boolean) => act(() => reportIntersection(inView))
+
 describe('YearsPage', () => {
   const scrollIntoView = jest.fn()
+  const scrollTo = jest.fn()
 
   beforeAll(() => {
     Element.prototype.scrollIntoView = scrollIntoView
+    window.scrollTo = scrollTo
+    window.IntersectionObserver = FakeIntersectionObserver as unknown as typeof IntersectionObserver
   })
 
   beforeEach(() => {
@@ -276,5 +291,56 @@ describe('YearsPage', () => {
 
     expect(tableYears()).toEqual(['1979', '1982'])
     expect(within(tableRow(1979)).getByText('0.0')).toBeInTheDocument()
+  })
+
+  describe('back to top button', () => {
+    it('should not show the button while the heading is in view', async () => {
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+      render(<YearsPage />)
+      await screen.findByRole('table')
+      expect(screen.queryByRole('button', { name: 'Back to top' })).not.toBeInTheDocument()
+
+      reportHeadingInView(true)
+
+      expect(screen.queryByRole('button', { name: 'Back to top' })).not.toBeInTheDocument()
+    })
+
+    it('should show the button after the heading leaves the view', async () => {
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+      render(<YearsPage />)
+      await screen.findByRole('table')
+
+      reportHeadingInView(false)
+
+      expect(screen.getByRole('button', { name: 'Back to top' })).toBeInTheDocument()
+    })
+
+    it('should scroll to the top and focus the heading, and keep the year open', async () => {
+      const user = userEvent.setup()
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6), year(1986, 7)] } })
+      render(<YearsPage />)
+      await user.click(await screen.findByRole('button', { name: '1986' }))
+      reportHeadingInView(false)
+
+      await user.click(screen.getByRole('button', { name: 'Back to top' }))
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+      expect(screen.getByRole('heading', { name: 'Year Analysis' })).toHaveFocus()
+      expect(screen.getByText('1986 score 7')).toBeInTheDocument()
+      expect(tableRow(1986)).toHaveAttribute('aria-current', 'true')
+    })
+
+    it('should scroll to the top without animation when the user prefers reduced motion', async () => {
+      const user = userEvent.setup()
+      setReducedMotion(true)
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+      render(<YearsPage />)
+      await screen.findByRole('table')
+      reportHeadingInView(false)
+
+      await user.click(screen.getByRole('button', { name: 'Back to top' }))
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+    })
   })
 })
