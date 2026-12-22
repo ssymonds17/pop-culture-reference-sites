@@ -79,7 +79,7 @@ const POINTS_BY_RATING = { 6: 1, 7: 3, 8: 6, 9: 10, 10: 15 }
 
 // Keep this identical to calculatePersonStats in lambda/mongodb/models/personStats.ts, with
 // averageRating as in updateActorStats in lambda/mongodb/services/actors.ts.
-const calculatePersonStats = (films) => {
+const calculateActorStats = (films) => {
   const watchedFilms = films.filter((f) => f.watched && f.rating)
   const seenFilms = watchedFilms.length
   const totalScore = watchedFilms.reduce((sum, f) => sum + (f.rating || 0), 0)
@@ -436,7 +436,7 @@ async function recomputeActorStats(db) {
 
   const ops = []
   for (const actor of actors) {
-    const expected = calculatePersonStats(filmsByActor.get(String(actor._id)) ?? [])
+    const expected = calculateActorStats(filmsByActor.get(String(actor._id)) ?? [])
     if (sameStats(actor, expected)) {
       continue
     }
