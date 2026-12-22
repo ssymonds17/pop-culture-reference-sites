@@ -339,6 +339,18 @@ describe('YearsPage', () => {
       expect(screen.getByRole('button', { name: 'Back to top' })).toBeInTheDocument()
     })
 
+    it('should hide the button again when the heading comes back into view', async () => {
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+      render(<YearsPage />)
+      await screen.findByRole('table')
+      reportHeadingInView(false)
+      expect(screen.getByRole('button', { name: 'Back to top' })).toBeInTheDocument()
+
+      reportHeadingInView(true)
+
+      expect(screen.queryByRole('button', { name: 'Back to top' })).not.toBeInTheDocument()
+    })
+
     it('should scroll to the top and focus the heading, and keep the year open', async () => {
       const user = userEvent.setup()
       mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6), year(1986, 7)] } })
