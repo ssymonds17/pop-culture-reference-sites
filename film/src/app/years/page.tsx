@@ -126,7 +126,7 @@ function BackToTopButton({ headingRef }: { headingRef: RefObject<HTMLHeadingElem
   useEffect(() => {
     const heading = headingRef.current
     if (!heading) return
-    const observer = new IntersectionObserver(([entry]) => setVisible(!entry.isIntersecting))
+    const observer = new IntersectionObserver((entries) => setVisible(!entries[entries.length - 1].isIntersecting))
     observer.observe(heading)
     return () => observer.disconnect()
   }, [headingRef])

@@ -57,17 +57,21 @@ const setReducedMotion = (matches: boolean) => {
   window.matchMedia = jest.fn().mockReturnValue({ matches })
 }
 
-let reportIntersection: (isIntersecting: boolean) => void
+let reportIntersection: (states: boolean[]) => void
+let observedTarget: Element | undefined
 
 class FakeIntersectionObserver {
   constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
-    reportIntersection = (isIntersecting) => callback([{ isIntersecting }])
+    reportIntersection = (states) => callback(states.map((isIntersecting) => ({ isIntersecting })))
   }
-  observe() {}
+  observe(target: Element) {
+    observedTarget = target
+  }
   disconnect() {}
 }
 
-const reportHeadingInView = (inView: boolean) => act(() => reportIntersection(inView))
+// Several states are delivered as one callback, oldest first
+const reportHeadingInView = (...states: boolean[]) => act(() => reportIntersection(states))
 
 describe('YearsPage', () => {
   const scrollIntoView = jest.fn()
@@ -81,6 +85,7 @@ describe('YearsPage', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    observedTarget = undefined
     mockAxiosGet.mockReset()
     mockUseUser.mockReturnValue({ isLoaded: true, isSignedIn: true })
     setReducedMotion(false)
@@ -305,6 +310,25 @@ describe('YearsPage', () => {
       expect(screen.queryByRole('button', { name: 'Back to top' })).not.toBeInTheDocument()
     })
 
+    it('should watch the Year Analysis heading', async () => {
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+
+      render(<YearsPage />)
+
+      await screen.findByRole('table')
+      expect(observedTarget).toBe(screen.getByRole('heading', { name: 'Year Analysis' }))
+    })
+
+    it('should not show the button when the latest report has the heading back in view', async () => {
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+      render(<YearsPage />)
+      await screen.findByRole('table')
+
+      reportHeadingInView(false, true)
+
+      expect(screen.queryByRole('button', { name: 'Back to top' })).not.toBeInTheDocument()
+    })
+
     it('should show the button after the heading leaves the view', async () => {
       mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
       render(<YearsPage />)
@@ -321,11 +345,14 @@ describe('YearsPage', () => {
       render(<YearsPage />)
       await user.click(await screen.findByRole('button', { name: '1986' }))
       reportHeadingInView(false)
+      const heading = screen.getByRole('heading', { name: 'Year Analysis' })
+      const focus = jest.spyOn(heading, 'focus')
 
       await user.click(screen.getByRole('button', { name: 'Back to top' }))
 
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
-      expect(screen.getByRole('heading', { name: 'Year Analysis' })).toHaveFocus()
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+      expect(heading).toHaveFocus()
       expect(screen.getByText('1986 score 7')).toBeInTheDocument()
       expect(tableRow(1986)).toHaveAttribute('aria-current', 'true')
     })
