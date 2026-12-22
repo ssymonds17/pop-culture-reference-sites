@@ -94,7 +94,7 @@ export default function PeopleFilters({ kind, sortBy, onSearch, onReset }: Peopl
               { value: 'totalPoints', label: 'Total Points' },
               { value: 'seenFilms', label: 'Films Seen' },
               { value: 'totalFilms', label: 'Total Films' },
-              { value: 'averageRating', label: 'Average Rating' },
+              { value: 'averageRating', label: kind === 'actor' ? 'Average Points' : 'Average Rating' },
             ].map((option) => (
               <button
                 key={option.value}

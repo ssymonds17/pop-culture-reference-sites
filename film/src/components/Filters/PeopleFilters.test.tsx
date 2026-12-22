@@ -31,11 +31,14 @@ describe('PeopleFilters', () => {
     expect(onSearch).toHaveBeenNthCalledWith(2, 'weaver', 'totalPoints')
   })
 
-  it('should search with the chosen sort when a sort option is clicked', async () => {
+  it.each([
+    ['director', 'Average Rating'],
+    ['actor', 'Average Points'],
+  ] as const)('should sort %ss by average with the %s option', async (kind, label) => {
     const user = userEvent.setup()
-    const { onSearch } = renderFilters()
+    const { onSearch } = renderFilters(kind)
 
-    await user.click(screen.getByRole('button', { name: 'Average Rating' }))
+    await user.click(screen.getByRole('button', { name: label }))
 
     expect(onSearch).toHaveBeenCalledWith('', 'averageRating')
   })

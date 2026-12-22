@@ -64,9 +64,9 @@ export default function PeopleTable({ people, kind, onFilmsAdded }: PeopleTableP
                 <div className="text-lg font-semibold">{person.seenFilms}</div>
               </div>
               <div>
-                <div className="text-gray-400">Avg Rating</div>
+                <div className="text-gray-400">{kind === "actor" ? "Avg Points" : "Avg Rating"}</div>
                 <div className="text-lg font-semibold text-film-400">
-                  {person.averageRating
+                  {person.averageRating != null
                     ? person.averageRating.toFixed(2)
                     : "-"}
                 </div>

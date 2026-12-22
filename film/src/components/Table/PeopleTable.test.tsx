@@ -52,6 +52,21 @@ describe('PeopleTable', () => {
     expect(screen.getByText('8.50')).toBeInTheDocument()
   })
 
+  it.each([
+    ['director', 'Avg Rating'],
+    ['actor', 'Avg Points'],
+  ] as const)('should label the average column for %ss as %s', (kind, label) => {
+    render(<PeopleTable people={[person]} kind={kind} />)
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
+  it('should show an average of 0 as 0.00', () => {
+    render(<PeopleTable people={[{ ...person, averageRating: 0 }]} kind="actor" />)
+
+    expect(screen.getByText('0.00')).toBeInTheDocument()
+  })
+
   it('should open the films modal for the clicked person and kind', async () => {
     const user = userEvent.setup()
     render(<PeopleTable people={[person]} kind="actor" />)
