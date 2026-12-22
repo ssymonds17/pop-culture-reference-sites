@@ -2,7 +2,8 @@
  * Backfill: fetch cast, production companies and collection from TMDb for every
  * film that has never had them (no `cast` field), then recompute every actor's
  * stats from the films they are cast in and report or fix any that have drifted.
- * Also the way to apply tier changes or a change to TIER_POINTS to stored stats.
+ * Also the way to apply tier changes, a change to TIER_POINTS or a change to the actor
+ * average (points per film) to stored stats.
  *
  * With --extend, also appends to stored casts shorter than MAX_CAST, keeping stored tiers
  * by hand; run backfill-person-imdb-ids.mjs afterwards for the new actors' IMDb IDs.
@@ -76,7 +77,8 @@ const UNSET_TIER_POINTS = TIER_POINTS.supporting
 
 const POINTS_BY_RATING = { 6: 1, 7: 3, 8: 6, 9: 10, 10: 15 }
 
-// Keep this identical to calculatePersonStats in lambda/mongodb/models/personStats.ts.
+// Keep this identical to calculatePersonStats in lambda/mongodb/models/personStats.ts, with
+// averageRating as in updateActorStats in lambda/mongodb/services/actors.ts.
 const calculatePersonStats = (films) => {
   const watchedFilms = films.filter((f) => f.watched && f.rating)
   const seenFilms = watchedFilms.length
@@ -89,20 +91,21 @@ const calculatePersonStats = (films) => {
       ratingCounts[`rating${f.rating}`]++
     }
   })
+  const totalPoints =
+    Math.round(
+      watchedFilms.reduce(
+        (sum, f) => sum + (POINTS_BY_RATING[f.rating] ?? 0) * (f.pointsWeight ?? 1),
+        0
+      ) * 10
+    ) / 10
 
   return {
     totalFilms: films.length,
     seenFilms,
-    averageRating: seenFilms > 0 ? totalScore / seenFilms : undefined,
+    averageRating: seenFilms > 0 ? totalPoints / seenFilms : undefined,
     totalScore,
     ratingCounts,
-    totalPoints:
-      Math.round(
-        watchedFilms.reduce(
-          (sum, f) => sum + (POINTS_BY_RATING[f.rating] ?? 0) * (f.pointsWeight ?? 1),
-          0
-        ) * 10
-      ) / 10,
+    totalPoints,
   }
 }
 
@@ -446,7 +449,8 @@ async function recomputeActorStats(db) {
     ops.push({ updateOne: { filter: { _id: actor._id }, update } })
     console.log(
       `  ${actor.displayName} (${actor.tmdbPersonId}): totalFilms ${actor.totalFilms ?? "-"} -> ${expected.totalFilms}, ` +
-        `seenFilms ${actor.seenFilms ?? "-"} -> ${expected.seenFilms}, totalPoints ${actor.totalPoints ?? "-"} -> ${expected.totalPoints}`
+        `seenFilms ${actor.seenFilms ?? "-"} -> ${expected.seenFilms}, totalPoints ${actor.totalPoints ?? "-"} -> ${expected.totalPoints}, ` +
+        `averageRating ${actor.averageRating ?? "-"} -> ${expected.averageRating ?? "-"}`
     )
   }
 
