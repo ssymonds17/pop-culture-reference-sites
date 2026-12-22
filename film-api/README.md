@@ -115,7 +115,7 @@ Film lists leave out `cast`, `productionCompanies` and `tmdbCollection` to keep 
 | ------ | ---- | ---- | ----------- |
 | `GET` | `/directors` | | Directors ranked by a stat (up to 200; the average-rating ranking needs 2+ rated films) |
 | `GET` | `/director/{tmdbPersonId}` | | A director with their films |
-| `GET` | `/actors` | | Actors ranked by a stat (up to 200, only actors with films; the average-rating ranking needs 2+ rated films) |
+| `GET` | `/actors` | | Actors ranked by a stat (up to 200, only actors with films; the average-points ranking needs 2+ rated films) |
 | `GET` | `/actor/{tmdbPersonId}` | | An actor with the films they are credited in, each with the actor's highest cast tier, left out when untiered |
 
 ### Statistics
@@ -158,13 +158,13 @@ Actors earn a share of each film's points by cast tier (`TIER_POINTS` in `lambda
 | `supporting` | 0.4 |
 | `minor` | 0.2 |
 
-A tier reflects how much of the story belongs to the character, not billing or fame, and a film can have any number of leads. An actor with several roles in a film takes their highest tier. Untiered cast score as `supporting` but show no tier. Tier a newly watched film's cast with the `tier-film` Claude Code skill ([`.claude/skills/tier-film/`](../.claude/skills/tier-film/SKILL.md)), and adjust a single tier in the film detail modal; [`scripts/cast-tiers/`](scripts/cast-tiers/README.md) tiered the existing collection.
+A tier reflects how much of the story belongs to the character, not billing or fame, and a film can have any number of leads. An actor with several roles in a film takes their highest tier. Untiered cast score as `supporting` but show no tier. An actor's `averageRating` is their average points per film (`totalPoints / seenFilms`), so a seen film rated 5 or lower counts as 0. A director's `averageRating` is their average rating. Tier a newly watched film's cast with the `tier-film` Claude Code skill ([`.claude/skills/tier-film/`](../.claude/skills/tier-film/SKILL.md)), and adjust a single tier in the film detail modal; [`scripts/cast-tiers/`](scripts/cast-tiers/README.md) tiered the existing collection.
 
 ## Scripts
 
 Run from `film-api/` with `.env` in place. Each supports `--dry-run` and is safe to run again. The scripts that connect to MongoDB print the database host and skip records that are already up to date.
 
-- **`scripts/backfill-tmdb-credits.mjs`**: Fetches cast, production companies and collection from TMDb for films that have never had them, then recalculates every actor's stats. Run it after changing `TIER_POINTS` to apply the new points to stored stats. With `--extend`, it also tops up stored casts shorter than `MAX_CAST` (`lambda/tmdb-cast.ts`) after the cap is raised, appending only so stored tiers are kept; run `backfill-person-imdb-ids.mjs` afterwards for the new actors. Films TMDb credits fewer people for are fetched again on each `--extend` run. Also accepts `--limit=N` for a spot check, applied to each phase. Needs `TMDB_API_KEY`.
+- **`scripts/backfill-tmdb-credits.mjs`**: Fetches cast, production companies and collection from TMDb for films that have never had them, then recalculates every actor's stats. Run it after a change to `TIER_POINTS` or to the actor average formula, to apply the change to stored stats. With `--extend`, it also tops up stored casts shorter than `MAX_CAST` (`lambda/tmdb-cast.ts`) after the cap is raised, appending only so stored tiers are kept; run `backfill-person-imdb-ids.mjs` afterwards for the new actors. Films TMDb credits fewer people for are fetched again on each `--extend` run. Also accepts `--limit=N` for a spot check, applied to each phase. Needs `TMDB_API_KEY`.
 - **`scripts/backfill-film-search-titles.mjs`**: Sets each film's accent-folded `searchTitle` from its title.
 - **`scripts/trim-film-cast.mjs`**: One-off that trims every film's cast to the top 15 by billing order and deletes actors left in no film. Run `backfill-tmdb-credits.mjs` straight after it to recalculate actor stats.
 - **`scripts/backfill-person-imdb-ids.mjs`**: Fetches the IMDb person ID from TMDb for every actor and director never looked up, saving null when TMDb has none. New films look these up when they're created, so this covers people added before that and any lookup that failed. Also accepts `--limit=N` (per collection). Needs `TMDB_API_KEY`.

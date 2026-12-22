@@ -327,9 +327,74 @@ describe("actors service", () => {
       expect(actor).toMatchObject({
         totalFilms: 2,
         seenFilms: 1,
-        averageRating: 9,
+        averageRating: 10,
         totalScore: 9,
         totalPoints: 10,
+      })
+    })
+
+    describe("averageRating", () => {
+      it("should average the tier-weighted points over the seen films", async () => {
+        const actor = mockActorWithFilms([
+          { watched: true, rating: 9, cast: [{ actor: "actor1", tier: "lead" }] },
+          { watched: true, rating: 9, cast: [{ actor: "actor1", tier: "minor" }] },
+        ])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBe(6)
+      })
+
+      it("should count a seen film rated 5 or lower as 0 points", async () => {
+        const actor = mockActorWithFilms([
+          { watched: true, rating: 10, cast: [{ actor: "actor1", tier: "lead" }] },
+          { watched: true, rating: 4, cast: [{ actor: "actor1", tier: "lead" }] },
+        ])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBe(7.5)
+      })
+
+      it("should be 0 when every seen film is rated 5 or lower", async () => {
+        const actor = mockActorWithFilms([
+          { watched: true, rating: 5, cast: [{ actor: "actor1", tier: "lead" }] },
+          { watched: true, rating: 3, cast: [{ actor: "actor1", tier: "major" }] },
+        ])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBe(0)
+      })
+
+      it("should score a role with no tier as supporting", async () => {
+        const actor = mockActorWithFilms([
+          { watched: true, rating: 9, cast: [{ actor: "actor1" }] },
+          { watched: true, rating: 8, cast: [{ actor: "actor1", tier: "lead" }] },
+        ])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBe(5)
+      })
+
+      it("should divide the rounded total points, so the backfill gets the same value", async () => {
+        const actor = mockActorWithFilms([
+          { watched: true, rating: 7, cast: [{ actor: "actor1" }] },
+          { watched: true, rating: 6, cast: [{ actor: "actor1", tier: "minor" }] },
+        ])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBe(0.7)
+      })
+
+      it("should clear the average when no films have been seen", async () => {
+        const actor = mockActorWithFilms([{ watched: false, cast: [{ actor: "actor1", tier: "lead" }] }])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBeUndefined()
       })
     })
 

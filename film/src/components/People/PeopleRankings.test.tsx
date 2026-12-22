@@ -52,11 +52,11 @@ const deferred = () => {
   return { promise, resolve }
 }
 
-const averageNote = 'Ranking by average only includes actors with at least 2 rated films.'
+const averageNote = 'Ranking by average points per film only includes actors with at least 2 rated films.'
 
 const loadRankingByAverage = async (user: ReturnType<typeof userEvent.setup>) => {
   respondWith([person(1, { seenFilms: 2 })])
-  await user.click(screen.getByRole('button', { name: 'Average Rating' }))
+  await user.click(screen.getByRole('button', { name: 'Average Points' }))
   await screen.findByText(averageNote)
 }
 
@@ -172,7 +172,7 @@ describe('PeopleRankings', () => {
     ['Total Points', { totalPoints: 1 }, { totalPoints: 9 }],
     ['Films Seen', { seenFilms: 1 }, { seenFilms: 9 }],
     ['Total Films', { totalFilms: 1 }, { totalFilms: 9 }],
-    ['Average Rating', { averageRating: 6, seenFilms: 2 }, { averageRating: 8, seenFilms: 2 }],
+    ['Average Points', { averageRating: 6, seenFilms: 2 }, { averageRating: 8, seenFilms: 2 }],
   ])('should sort search results by %s, highest first', async (sortLabel, low, high) => {
     const user = userEvent.setup()
     mockAxiosGet.mockResolvedValue({ data: { data: [person(1, low), person(2, high)] } })
@@ -209,11 +209,11 @@ describe('PeopleRankings', () => {
     render(<PeopleRankings kind="actor" />)
     await user.type(screen.getByRole('textbox'), 'person')
 
-    await user.click(screen.getByRole('button', { name: 'Average Rating' }))
+    await user.click(screen.getByRole('button', { name: 'Average Points' }))
 
     await screen.findByText('Showing 2 actors')
     expect(displayedNames()).toEqual(['Person 1', 'Person 2'])
-    expect(screen.queryByText(/Ranking by average only includes/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ranking by average/)).not.toBeInTheDocument()
   })
 
   it('should explain the rated films rule only on the ranking sorted by average', async () => {
@@ -253,13 +253,13 @@ describe('PeopleRankings', () => {
       render(<PeopleRankings kind="actor" />)
       respondWith([person(1)])
       await user.type(screen.getByRole('textbox'), 'person')
-      await user.click(screen.getByRole('button', { name: 'Average Rating' }))
+      await user.click(screen.getByRole('button', { name: 'Average Points' }))
       await screen.findByText('Showing 1 actor')
       expect(screen.queryByText(averageNote)).not.toBeInTheDocument()
       respondWith([person(1, { seenFilms: 2 })])
 
       await user.clear(screen.getByRole('textbox'))
-      await user.click(screen.getByRole('button', { name: 'Average Rating' }))
+      await user.click(screen.getByRole('button', { name: 'Average Points' }))
 
       expect(await screen.findByText(averageNote)).toBeInTheDocument()
     })

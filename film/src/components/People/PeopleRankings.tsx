@@ -136,7 +136,9 @@ export default function PeopleRankings({ kind }: PeopleRankingsProps) {
           </div>
           {resultsSource?.sort === 'averageRating' && !resultsSource.isSearch && (
             <p className="mb-4 text-sm text-gray-400">
-              Ranking by average only includes {plural} with at least 2 rated films.
+              {kind === 'actor'
+                ? 'Ranking by average points per film only includes actors with at least 2 rated films.'
+                : `Ranking by average only includes ${plural} with at least 2 rated films.`}
             </p>
           )}
           <PeopleTable

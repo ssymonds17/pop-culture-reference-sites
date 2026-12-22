@@ -467,8 +467,8 @@ export default function PersonFilmsModal({
             <h2 className="text-2xl font-bold mb-2">{person.displayName}</h2>
             <p className="text-gray-400 text-sm">
               {details.totalFilms} films · {details.seenFilms} seen
-              {details.averageRating &&
-                ` · ${details.averageRating.toFixed(2)} avg rating`}
+              {details.averageRating != null &&
+                ` · ${details.averageRating.toFixed(2)} ${kind === "actor" ? "avg points" : "avg rating"}`}
             </p>
             <div className="flex items-center gap-3 text-sm mt-2">
               <a
