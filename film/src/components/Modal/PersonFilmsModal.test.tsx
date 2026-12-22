@@ -518,6 +518,15 @@ describe("PersonFilmsModal", () => {
       ).toBeInTheDocument()
     })
 
+    it("should leave the average out when there is none", async () => {
+      const noAverage = { ...person, seenFilms: 0, averageRating: undefined }
+      mockAxiosGet.mockResolvedValueOnce({ data: { data: { ...noAverage, films } } })
+
+      render(renderModal(noAverage))
+
+      expect(await screen.findByText("2 films · 0 seen")).toBeInTheDocument()
+    })
+
     it("should link to IMDb from the person passed in before the films load", () => {
       mockAxiosGet.mockReturnValueOnce(deferred().promise)
 

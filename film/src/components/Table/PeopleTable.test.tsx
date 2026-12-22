@@ -67,6 +67,12 @@ describe('PeopleTable', () => {
     expect(screen.getByText('0.00')).toBeInTheDocument()
   })
 
+  it('should show - when there is no average', () => {
+    render(<PeopleTable people={[{ ...person, averageRating: undefined }]} kind="actor" />)
+
+    expect(screen.getByText('-')).toBeInTheDocument()
+  })
+
   it('should open the films modal for the clicked person and kind', async () => {
     const user = userEvent.setup()
     render(<PeopleTable people={[person]} kind="actor" />)
