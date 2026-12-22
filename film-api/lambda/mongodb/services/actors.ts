@@ -129,7 +129,7 @@ export const updateActorStats = async (actorId: string) => {
     pointsWeight: TIER_POINTS[scoringTierIn(film.cast, actor._id)],
   }))
   const stats = calculatePersonStats(weightedFilms)
-  // Divide the rounded totalPoints: it has no float error, so the backfill gets the same value.
+  // Divide the rounded totalPoints: it does not change with the sum order, so the backfill gets the same value.
   Object.assign(actor, {
     ...stats,
     averageRating: stats.seenFilms > 0 ? stats.totalPoints / stats.seenFilms : undefined,

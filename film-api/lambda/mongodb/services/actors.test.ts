@@ -378,6 +378,17 @@ describe("actors service", () => {
         expect(actor.averageRating).toBe(5)
       })
 
+      it("should divide the rounded total points, so the backfill gets the same value", async () => {
+        const actor = mockActorWithFilms([
+          { watched: true, rating: 7, cast: [{ actor: "actor1" }] },
+          { watched: true, rating: 6, cast: [{ actor: "actor1", tier: "minor" }] },
+        ])
+
+        await updateActorStats("actor1")
+
+        expect(actor.averageRating).toBe(0.7)
+      })
+
       it("should clear the average when no films have been seen", async () => {
         const actor = mockActorWithFilms([{ watched: false, cast: [{ actor: "actor1", tier: "lead" }] }])
 
