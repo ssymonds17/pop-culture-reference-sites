@@ -39,6 +39,10 @@ const SORT_OPTIONS: { key: SortOrder; label: string }[] = [
   { key: "asc", label: "Low to high" },
 ]
 
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+}
+
 function sortYears(years: YearStats[], metricKey: MetricKey, sort: SortOrder): YearStats[] {
   return [...years].sort((a, b) => {
     if (sort === "year") return b.year - a.year
@@ -179,7 +183,7 @@ function Years() {
   const selectedYearNumber = selectedYear?.year
   useEffect(() => {
     if (selectedYearNumber !== undefined) {
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      detailsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })
     }
   }, [selectedYearNumber])
 

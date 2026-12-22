@@ -53,6 +53,10 @@ const deferred = () => {
   return { promise, resolve }
 }
 
+const setReducedMotion = (matches: boolean) => {
+  window.matchMedia = jest.fn().mockReturnValue({ matches })
+}
+
 describe('YearsPage', () => {
   const scrollIntoView = jest.fn()
 
@@ -64,6 +68,7 @@ describe('YearsPage', () => {
     jest.clearAllMocks()
     mockAxiosGet.mockReset()
     mockUseUser.mockReturnValue({ isLoaded: true, isSignedIn: true })
+    setReducedMotion(false)
   })
 
   it('should ask visitors to sign in without loading anything', () => {
@@ -81,7 +86,7 @@ describe('YearsPage', () => {
     render(<YearsPage />)
     await user.click(await screen.findByRole('button', { name: '1979' }))
     expect(screen.getByText('1979 score 6')).toBeInTheDocument()
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 8), year(1986, 7)] } })
 
     await user.click(screen.getByRole('button', { name: 'Edit a film' }))
@@ -237,6 +242,17 @@ describe('YearsPage', () => {
     expect(screen.getByText('1986 score 7')).toBeInTheDocument()
     expect(tableRow(1986)).toHaveAttribute('aria-current', 'true')
     expect(tableRow(1979)).not.toHaveAttribute('aria-current')
+  })
+
+  it('should scroll to the year without animation when the user prefers reduced motion', async () => {
+    const user = userEvent.setup()
+    setReducedMotion(true)
+    mockAxiosGet.mockResolvedValueOnce({ data: { data: [year(1979, 6)] } })
+    render(<YearsPage />)
+
+    await user.click(await screen.findByRole('button', { name: '1979' }))
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' })
   })
 
   it('should open a year from a tap outside its year button', async () => {
