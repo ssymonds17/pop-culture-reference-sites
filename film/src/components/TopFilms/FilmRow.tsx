@@ -7,28 +7,44 @@ import {
   getTmdbPosterUrl,
 } from "@/lib/utils"
 
+export type PlacedHighlight = "on" | "fading"
+
 interface FilmRowProps {
   film: RankedFilm
   canMove: boolean
   isMoving: boolean
+  placedHighlight: PlacedHighlight | null
   onBadgeClick: (filmId: string) => void
+  rowRef: (element: HTMLLIElement | null) => void
   badgeRef: (element: HTMLButtonElement | null) => void
+}
+
+const highlightClass = (
+  isMoving: boolean,
+  placedHighlight: PlacedHighlight | null
+) => {
+  if (isMoving) return "ring-2 ring-film-400 bg-film-400/10"
+  if (placedHighlight === "on") return "ring-2 ring-film-400"
+  if (placedHighlight === "fading")
+    return "ring-2 ring-transparent transition-shadow duration-700 motion-reduce:transition-none"
+  return ""
 }
 
 export default function FilmRow({
   film,
   canMove,
   isMoving,
+  placedHighlight,
   onBadgeClick,
+  rowRef,
   badgeRef,
 }: FilmRowProps) {
   return (
-    <li>
-      <div
-        className={`flex items-stretch rounded-lg py-2 ${
-          isMoving ? "ring-2 ring-film-400 bg-film-400/10" : ""
-        }`}
-      >
+    <li
+      ref={rowRef}
+      className={`rounded-lg py-2 ${highlightClass(isMoving, placedHighlight)}`}
+    >
+      <div className="flex items-stretch">
         {/* Left half: poster pushed to the centre line (under the tier badge) */}
         <div className="w-1/2 flex justify-end pr-4">
           <div className="relative w-40 sm:w-56 shrink-0 overflow-hidden rounded-lg border border-gray-800">

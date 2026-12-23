@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import axios from "axios"
 import { useAuth } from "@clerk/nextjs"
 import Skeleton from "react-loading-skeleton"
@@ -10,6 +10,7 @@ import { createAuthenticatedClient } from "@/lib/auth-api"
 import { groupIntoTiers, moveFilm, RankedFilm } from "@/lib/topFilms"
 import ProtectedRoute from "@/components/Auth/ProtectedRoute"
 import MoveBar from "@/components/TopFilms/MoveBar"
+import { PlacedHighlight } from "@/components/TopFilms/FilmRow"
 import TierSection from "@/components/TopFilms/TierSection"
 
 const SkeletonList = () => (
@@ -24,6 +25,15 @@ const SkeletonList = () => (
     ))}
   </div>
 )
+
+const PLACED_HIGHLIGHT_MS = 1500
+
+const register =
+  <T extends HTMLElement>(elements: Map<string, T>, filmId: string) =>
+  (element: T | null) => {
+    if (element) elements.set(filmId, element)
+    else elements.delete(filmId)
+  }
 
 const EmptyState = () => (
   <div className="text-center py-12 text-gray-400">
@@ -43,8 +53,35 @@ export default function TopFilmsPage() {
     () => new Set()
   )
   const [movingId, setMovingId] = useState<string | null>(null)
+  const [placed, setPlaced] = useState<{
+    filmId: string
+    highlight: PlacedHighlight
+  } | null>(null)
+  const rows = useRef(new Map<string, HTMLLIElement>())
   const badges = useRef(new Map<string, HTMLButtonElement>())
   const pendingFocusId = useRef<string | null>(null)
+  const scrollAnchor = useRef<{ filmId: string; top: number } | null>(null)
+  const placedTimer = useRef<ReturnType<typeof setTimeout>>()
+
+  // Records where a row is on the screen, so the layout effect can put it back there
+  const anchorFilm = useCallback((filmId: string, element?: HTMLElement) => {
+    const anchor = element ?? rows.current.get(filmId)
+    scrollAnchor.current = anchor
+      ? { filmId, top: anchor.getBoundingClientRect().top }
+      : null
+  }, [])
+
+  useLayoutEffect(() => {
+    const anchor = scrollAnchor.current
+    if (!anchor) return
+    scrollAnchor.current = null
+    const row = rows.current.get(anchor.filmId)
+    if (!row) return
+    const offset = row.getBoundingClientRect().top - anchor.top
+    if (offset !== 0) window.scrollBy(0, offset)
+  })
+
+  useEffect(() => () => clearTimeout(placedTimer.current), [])
 
   useEffect(() => {
     const filmId = pendingFocusId.current
@@ -57,12 +94,13 @@ export default function TopFilmsPage() {
     if (!movingId) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
+      anchorFilm(movingId)
       pendingFocusId.current = movingId
       setMovingId(null)
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [movingId])
+  }, [movingId, anchorFilm])
 
   useEffect(() => {
     const fetchTopFilms = async () => {
@@ -86,23 +124,43 @@ export default function TopFilmsPage() {
     films.length === initialOrder.length &&
     films.some((film, index) => film._id !== initialOrder[index])
 
-  const badgeRef = (filmId: string) => (element: HTMLButtonElement | null) => {
-    if (element) badges.current.set(filmId, element)
-    else badges.current.delete(filmId)
+  const rowRef = (filmId: string) => register(rows.current, filmId)
+  const badgeRef = (filmId: string) => register(badges.current, filmId)
+
+  const endMove = () => {
+    if (movingId) anchorFilm(movingId)
+    setMovingId(null)
   }
 
   const cancelMove = () => {
     pendingFocusId.current = movingId
-    setMovingId(null)
+    endMove()
+  }
+
+  const clearPlaced = () => {
+    clearTimeout(placedTimer.current)
+    setPlaced(null)
   }
 
   const handleBadgeClick = (filmId: string) => {
-    if (filmId === movingId) cancelMove()
-    else setMovingId(filmId)
+    if (filmId === movingId) {
+      cancelMove()
+      return
+    }
+    clearPlaced()
+    anchorFilm(filmId)
+    setMovingId(filmId)
   }
 
-  const handleDrop = (rank: number) => {
+  const handleDrop = (rank: number, target: HTMLElement) => {
     if (!movingId) return
+    anchorFilm(movingId, target)
+    clearTimeout(placedTimer.current)
+    setPlaced({ filmId: movingId, highlight: "on" })
+    placedTimer.current = setTimeout(
+      () => setPlaced((prev) => prev && { ...prev, highlight: "fading" }),
+      PLACED_HIGHLIGHT_MS
+    )
     setSuccessMessage(null)
     setError(null)
     setFilms((prev) =>
@@ -114,7 +172,7 @@ export default function TopFilmsPage() {
 
   const handleSave = async () => {
     if (!isDirty) return
-    setMovingId(null)
+    endMove()
     try {
       setIsSaving(true)
       setError(null)
@@ -136,7 +194,7 @@ export default function TopFilmsPage() {
   }
 
   const handleReset = () => {
-    setMovingId(null)
+    endMove()
     setFilms((prev) => {
       const byId = new Map(prev.map((f) => [f._id, f]))
       return initialOrder
@@ -172,7 +230,9 @@ export default function TopFilmsPage() {
             onToggle={handleToggleTier}
             movingId={movingId}
             onBadgeClick={handleBadgeClick}
+            placed={placed}
             onDrop={handleDrop}
+            rowRef={rowRef}
             badgeRef={badgeRef}
           />
         ))}

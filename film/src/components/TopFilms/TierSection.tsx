@@ -2,7 +2,7 @@
 
 import RatingBadge from "@/components/Rating/RatingBadge"
 import { getMoveTargets, Tier } from "@/lib/topFilms"
-import FilmRow from "./FilmRow"
+import FilmRow, { PlacedHighlight } from "./FilmRow"
 import MoveTargetRow from "./MoveTargetRow"
 
 interface TierSectionProps {
@@ -11,7 +11,9 @@ interface TierSectionProps {
   onToggle: (rating: number) => void
   movingId: string | null
   onBadgeClick: (filmId: string) => void
-  onDrop: (rank: number) => void
+  placed: { filmId: string; highlight: PlacedHighlight } | null
+  onDrop: (rank: number, target: HTMLElement) => void
+  rowRef: (filmId: string) => (element: HTMLLIElement | null) => void
   badgeRef: (filmId: string) => (element: HTMLButtonElement | null) => void
 }
 
@@ -23,7 +25,9 @@ export default function TierSection({
   onToggle,
   movingId,
   onBadgeClick,
+  placed,
   onDrop,
+  rowRef,
   badgeRef,
 }: TierSectionProps) {
   const listId = `tier-${tier.rating}-films`
@@ -88,7 +92,11 @@ export default function TierSection({
               film={film}
               canMove={tier.films.length > 1}
               isMoving={film._id === movingId}
+              placedHighlight={
+                film._id === placed?.filmId ? placed.highlight : null
+              }
               onBadgeClick={onBadgeClick}
+              rowRef={rowRef(film._id)}
               badgeRef={badgeRef(film._id)}
             />,
           ])}

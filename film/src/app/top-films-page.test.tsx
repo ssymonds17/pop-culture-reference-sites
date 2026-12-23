@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axios from 'axios'
 import TopFilmsPage from './top-films/page'
@@ -63,6 +63,15 @@ const filmOrder = () => screen.getAllByRole('heading', { level: 3 }).map((headin
 const moveBar = () => screen.queryByRole('group', { name: 'Moving film' })
 
 const savedIds = (call = 0) => mockPut.mock.calls[call][1].filmIds
+
+const row = (title: string) => screen.getByRole('heading', { level: 3, name: title }).closest('li') as HTMLElement
+
+// jsdom has no layout: each list item is 100 px tall, and the move bar pushes the list down 50 px
+const fakeTop = (element: Element) => {
+  const item = element.closest('li')
+  const index = item ? Array.from(document.querySelectorAll('li')).indexOf(item) : 0
+  return index * 100 + (moveBar() ? 50 : 0)
+}
 
 describe('TopFilmsPage', () => {
   beforeEach(() => {
@@ -310,6 +319,154 @@ describe('TopFilmsPage', () => {
       await endMove(user)
 
       expect(badge('Fargo')).toHaveFocus()
+    })
+  })
+
+  describe('scroll position', () => {
+    const scrollBy = jest.fn()
+
+    beforeAll(() => {
+      window.scrollBy = scrollBy as unknown as typeof window.scrollBy
+      jest
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+          return { top: fakeTop(this) } as DOMRect
+        })
+    })
+
+    afterAll(() => {
+      jest.restoreAllMocks()
+    })
+
+    it("should keep the film's row in place when a move starts", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, 150)
+    })
+
+    it("should keep the new film's row in place when the move switches", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Heat'))
+      scrollBy.mockClear()
+
+      await user.click(badge('Seven'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, 100)
+    })
+
+    it.each([
+      ['Cancel', (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Cancel' }))],
+      ['Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+      ['a tap on the same badge', (user: ReturnType<typeof userEvent.setup>) => user.click(badge('Fargo'))],
+    ])("should keep the moving film's row in place on %s", async (_, endMove) => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Fargo'))
+      scrollBy.mockClear()
+
+      await endMove(user)
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -150)
+    })
+
+    it("should keep the moving film's row in place on Reset", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      await user.click(badge('Brazil'))
+      scrollBy.mockClear()
+
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+
+      // Brazil goes from the sixth item, under the bar, to the fourth item
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -250)
+    })
+
+    it('should put the placed row where the target was', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Seven'))
+      scrollBy.mockClear()
+
+      await user.click(target('Move Seven to rank 4'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -50)
+    })
+  })
+
+  describe('highlight after a drop', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it('should highlight the placed row and remove the highlight after 1.5 s', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      await renderPage()
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+
+      expect(row('Seven')).toHaveClass('ring-film-400')
+
+      act(() => jest.advanceTimersByTime(1499))
+      expect(row('Seven')).toHaveClass('ring-film-400')
+
+      act(() => jest.advanceTimersByTime(1))
+      expect(row('Seven')).not.toHaveClass('ring-film-400')
+    })
+
+    it('should remove the highlight at once when a new move starts', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      await renderPage()
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      expect(row('Seven')).toHaveClass('ring-film-400')
+
+      await user.click(badge('Heat'))
+
+      expect(row('Seven')).not.toHaveClass('ring-film-400')
+      expect(row('Seven')).not.toHaveClass('transition-shadow')
+    })
+
+    it('should move the highlight to a film placed during the highlight', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      await renderPage()
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      act(() => jest.advanceTimersByTime(1000))
+      await user.click(badge('Heat'))
+      await user.click(target('Move Heat to rank 2'))
+
+      expect(row('Seven')).not.toHaveClass('ring-film-400')
+      expect(row('Heat')).toHaveClass('ring-film-400')
+
+      // The highlight of the first drop would end here
+      act(() => jest.advanceTimersByTime(500))
+      expect(row('Heat')).toHaveClass('ring-film-400')
+    })
+
+    it('should fade the highlight out, but not with reduced motion', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      await renderPage()
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+
+      act(() => jest.advanceTimersByTime(1500))
+
+      expect(row('Seven')).toHaveClass('transition-shadow', 'motion-reduce:transition-none')
     })
   })
 })
