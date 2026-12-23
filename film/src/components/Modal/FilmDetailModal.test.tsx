@@ -856,7 +856,7 @@ describe('FilmDetailModal', () => {
       mockGets([])
       renderModal({ film: { ...film, directors } })
 
-      expect(screen.getByText('Directed by').parentElement).toHaveTextContent('Directed by Director 10, Director 11 & Director 12')
+      expect(screen.getByText('Directed by').parentElement).toHaveTextContent(/^Directed by Director 10, Director 11 & Director 12$/)
 
       await user.click(screen.getByRole('button', { name: 'Director 11' }))
 
