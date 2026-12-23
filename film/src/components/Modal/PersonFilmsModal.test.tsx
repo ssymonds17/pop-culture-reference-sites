@@ -1137,4 +1137,61 @@ describe("PersonFilmsModal", () => {
       expect(onFilmsAdded).not.toHaveBeenCalled()
     })
   })
+
+  describe("back", () => {
+    beforeEach(() => {
+      mockAxiosGet.mockResolvedValue({ data: { data: { ...person, films } } })
+    })
+
+    it("should show no back button and leave focus alone without back", async () => {
+      render(renderModal(person))
+      await screen.findByText("Alien")
+
+      expect(
+        screen.queryByRole("button", { name: /^Back to/ }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole("heading", { name: "Sigourney Weaver" }),
+      ).not.toHaveFocus()
+    })
+
+    it("should show the label on a back button that calls onBack once", async () => {
+      const user = userEvent.setup()
+      const onBack = jest.fn()
+      render(
+        <PersonFilmsModal
+          person={person}
+          kind="actor"
+          isOpen
+          onClose={jest.fn()}
+          back={{ label: "Aliens", onBack }}
+        />,
+      )
+      await screen.findByText("Alien")
+
+      const backButton = screen.getByRole("button", { name: "Back to Aliens" })
+      expect(backButton).toHaveTextContent("Aliens")
+
+      await user.click(backButton)
+
+      expect(onBack).toHaveBeenCalledTimes(1)
+    })
+
+    it("should move focus to the person heading when it opens with back", async () => {
+      render(
+        <PersonFilmsModal
+          person={person}
+          kind="actor"
+          isOpen
+          onClose={jest.fn()}
+          back={{ label: "Aliens", onBack: jest.fn() }}
+        />,
+      )
+      await screen.findByText("Alien")
+
+      expect(
+        screen.getByRole("heading", { name: "Sigourney Weaver" }),
+      ).toHaveFocus()
+    })
+  })
 })

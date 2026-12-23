@@ -19,6 +19,7 @@ interface PersonFilmsModalProps {
   onClose: () => void
   /** Called on closing after films were added, so the page behind can refresh */
   onFilmsAdded?: () => void
+  back?: { label: string; onBack: () => void }
 }
 
 const initialsOf = (name: string) =>
@@ -62,6 +63,7 @@ export default function PersonFilmsModal({
   isOpen,
   onClose,
   onFilmsAdded,
+  back,
 }: PersonFilmsModalProps) {
   const { getToken } = useAuth()
   // Keyed by person and kind so switching never shows the previous person's films while loading
@@ -82,6 +84,7 @@ export default function PersonFilmsModal({
   const isOpenRef = useRef(isOpen)
   const loadOtherFilmsButtonRef = useRef<HTMLButtonElement>(null)
   const otherFilmsHeadingRef = useRef<HTMLHeadingElement>(null)
+  const personHeadingRef = useRef<HTMLHeadingElement>(null)
   // The person and kind whose films arrived while the load button had focus, so focus can follow
   // to the list that replaces the button
   const focusOtherFilmsKeyRef = useRef<string | null>(null)
@@ -92,6 +95,8 @@ export default function PersonFilmsModal({
   const otherFilmsHeadingId = useId()
   const tmdbPersonId = person?.tmdbPersonId
   const requestKey = tmdbPersonId ? `${kind}:${tmdbPersonId}` : null
+  const hasBack = Boolean(back)
+  const personId = person?._id
 
   useEffect(() => {
     if (!isOpen || !tmdbPersonId || !requestKey) return
@@ -141,6 +146,11 @@ export default function PersonFilmsModal({
       onFilmsAdded?.()
     }
   }, [isOpen, onFilmsAdded])
+
+  // Only with back: other callers open from a link that keeps focus, see FILM-5 (issue #5)
+  useEffect(() => {
+    if (isOpen && hasBack && personId) personHeadingRef.current?.focus()
+  }, [isOpen, hasBack, personId])
 
   useEffect(() => {
     const key = focusOtherFilmsKeyRef.current
@@ -447,6 +457,17 @@ export default function PersonFilmsModal({
         className="bg-gray-900 border border-gray-800 rounded-lg p-6 max-w-4xl w-full mx-4 max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
+        {back && (
+          <button
+            type="button"
+            onClick={back.onBack}
+            aria-label={`Back to ${back.label}`}
+            className="mb-4 flex items-start gap-2 text-left text-blue-400 hover:text-blue-300 hover:underline transition-colors"
+          >
+            <span aria-hidden="true">←</span>
+            <span>{back.label}</span>
+          </button>
+        )}
         <div className="flex items-center gap-4 mb-6">
           {photoPath ? (
             <img
@@ -464,7 +485,13 @@ export default function PersonFilmsModal({
             </div>
           )}
           <div className="min-w-0">
-            <h2 className="text-2xl font-bold mb-2">{person.displayName}</h2>
+            <h2
+              ref={personHeadingRef}
+              tabIndex={-1}
+              className="text-2xl font-bold mb-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-film-500"
+            >
+              {person.displayName}
+            </h2>
             <p className="text-gray-400 text-sm">
               {details.totalFilms} films · {details.seenFilms} seen
               {details.averageRating != null &&
