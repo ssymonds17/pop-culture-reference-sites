@@ -94,7 +94,14 @@ export default function FilmDetailModal({
   const [savingTiersFilmId, setSavingTiersFilmId] = useState<string | null>(null)
   // Keyed by film so a save that fails after a switch never shows its error on another film
   const [tiersError, setTiersError] = useState<{ filmId: string; message: string } | null>(null)
+  // Keyed by film so a switch closes the panel and drops its text and error
+  const [deletePanel, setDeletePanel] = useState<{
+    filmId: string
+    confirmText: string
+    status: "idle" | "deleting" | "error"
+  } | null>(null)
   const castHeadingId = useId()
+  const deleteConfirmId = useId()
 
   // Keyed on the film's ID, as a refresh after an edit passes a new object for the same film
   useEffect(() => {
@@ -106,12 +113,13 @@ export default function FilmDetailModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, film?._id])
 
-  // Reset the rating feedback and unsaved tiers whenever the modal opens or switches film
+  // Reset the rating feedback, unsaved tiers and delete panel whenever the modal opens or switches film
   useEffect(() => {
     setPendingRating(undefined)
     setRatingSaved(false)
     setDraftTiers(null)
     setTiersError(null)
+    setDeletePanel(null)
   }, [isOpen, film?._id])
 
   // Drop the optimistic value once the refetched film reports the new rating
@@ -283,6 +291,29 @@ export default function FilmDetailModal({
     }
   }
 
+  const handleDeleteFilm = async () => {
+    if (!film) return
+    const deletingFilmId = film._id
+    setDeletePanel((previous) =>
+      previous?.filmId === deletingFilmId ? { ...previous, status: "deleting" } : previous
+    )
+    try {
+      const client = await createAuthenticatedClient(getToken)
+      await client.delete(API_ENDPOINTS.film(deletingFilmId))
+    } catch (err) {
+      // A 404 means an earlier request already deleted it
+      if ((err as { response?: { status?: number } }).response?.status !== 404) {
+        console.error("Error deleting film:", err)
+        setDeletePanel((previous) =>
+          previous?.filmId === deletingFilmId ? { ...previous, status: "error" } : previous
+        )
+        return
+      }
+    }
+    onClose()
+    onUpdate()
+  }
+
   const handleCancelReview = () => {
     setReviewText(film?.review || "")
     setIsEditingReview(false)
@@ -311,6 +342,9 @@ export default function FilmDetailModal({
   const untieredCount = cast.filter((member) => !member.tier).length
   const isSavingTiers = savingTiersFilmId === film._id
   const currentTiersError = tiersError?.filmId === film._id ? tiersError.message : null
+  const currentDeletePanel = deletePanel?.filmId === film._id ? deletePanel : null
+  const deleteConfirmed = currentDeletePanel?.confirmText.trim() === film.title
+  const isDeletingFilm = currentDeletePanel?.status === "deleting"
 
   return (
     <div
@@ -607,7 +641,7 @@ export default function FilmDetailModal({
                     disabled={isDeletingReview}
                     className="text-sm text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                   >
-                    {isDeletingReview ? "Deleting..." : "Delete"}
+                    {isDeletingReview ? "Deleting..." : "Delete review"}
                   </button>
                 )}
                 <button
@@ -685,7 +719,69 @@ export default function FilmDetailModal({
           </div>
         </div>
 
+        {currentDeletePanel && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              handleDeleteFilm()
+            }}
+            className="mb-4 bg-red-900/20 border border-red-900 rounded px-4 py-3 space-y-3"
+          >
+            <p className="text-sm text-gray-200">
+              This permanently deletes <strong>{film.title}</strong>. Its rating, owned flag,
+              review and cast tiers will be lost.
+            </p>
+            <div>
+              <label htmlFor={deleteConfirmId} className="block text-sm font-medium text-gray-400 mb-2">
+                Type the film title to confirm
+              </label>
+              <input
+                id={deleteConfirmId}
+                type="text"
+                autoFocus
+                disabled={isDeletingFilm}
+                value={currentDeletePanel.confirmText}
+                onChange={(event) =>
+                  setDeletePanel({ ...currentDeletePanel, confirmText: event.target.value })
+                }
+                className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-3">
+              {currentDeletePanel.status === "error" && (
+                <p role="alert" className="mr-auto text-sm text-red-400">
+                  Could not delete film
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => setDeletePanel(null)}
+                disabled={isDeletingFilm}
+                className="px-4 py-2 bg-gray-800 text-gray-300 rounded hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!deleteConfirmed || isDeletingFilm}
+                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeletingFilm ? "Deleting..." : "Delete film"}
+              </button>
+            </div>
+          </form>
+        )}
+
         <div className="flex justify-end">
+          {!currentDeletePanel && (
+            <button
+              type="button"
+              onClick={() => setDeletePanel({ filmId: film._id, confirmText: "", status: "idle" })}
+              className="mr-auto px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
+            >
+              Delete film
+            </button>
+          )}
           <button
             onClick={onClose}
             className="px-4 py-2 bg-gray-800 text-gray-300 rounded hover:bg-gray-700 transition-colors"
