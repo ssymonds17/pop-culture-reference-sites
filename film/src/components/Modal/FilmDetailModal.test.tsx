@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import axios from 'axios'
 import FilmDetailModal from './FilmDetailModal'
 import { API_ENDPOINTS } from '@/lib/api'
-import { Actor, CastMember, Film } from '@/types'
+import { Actor, CastMember, Director, Film } from '@/types'
 
 // A factory avoids loading axios's ESM browser build, which Jest cannot parse.
 jest.mock('axios', () => ({
@@ -825,6 +826,142 @@ describe('FilmDetailModal', () => {
       expect(screen.queryByText('Could not load cast')).not.toBeInTheDocument()
       expect(await screen.findByText('Actor 1')).toBeInTheDocument()
       consoleError.mockRestore()
+    })
+  })
+
+  describe('opening a person', () => {
+    const mockClient = { get: jest.fn(), patch: jest.fn(), post: jest.fn() }
+    const director = (id: number): Director => ({ ...actor(id), _id: `director${id}`, displayName: `Director ${id}`, films: [] })
+    const directors = [director(10), director(11)]
+    const filmTitle = film.title
+    const filmHeading = () => screen.queryByRole('heading', { name: filmTitle })
+    const backButton = () => screen.getByRole('button', { name: `Back to ${filmTitle}` })
+
+    const mockGets = (cast: CastMember[]) =>
+      mockAxiosGet.mockImplementation(async (url: string) =>
+        url === API_ENDPOINTS.film(film._id)
+          ? detailsResponse({ cast })
+          : { data: { data: { ...actor(99), films: [{ _id: 'pf1', title: 'Person film', year: 2001 }] } } }
+      )
+
+    beforeEach(() => {
+      mockClient.get.mockReset()
+      mockClient.patch.mockReset().mockResolvedValue({})
+      mockClient.post.mockReset().mockResolvedValue({})
+      mockAxiosCreate.mockReturnValue(mockClient)
+    })
+
+    it('should open a director through the director endpoint, and go back with focus on that name', async () => {
+      const user = userEvent.setup()
+      mockGets([])
+      renderModal({ film: { ...film, directors } })
+
+      expect(screen.getByText('Directed by').parentElement).toHaveTextContent('Directed by Director 10 & Director 11')
+
+      await user.click(screen.getByRole('button', { name: 'Director 11' }))
+
+      expect(await screen.findByText('Person film')).toBeInTheDocument()
+      expect(mockAxiosGet).toHaveBeenCalledWith(API_ENDPOINTS.director('11'))
+      expect(screen.getByRole('heading', { name: 'Director 11' })).toBeInTheDocument()
+      expect(filmHeading()).not.toBeInTheDocument()
+
+      await user.click(backButton())
+
+      expect(filmHeading()).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Director 11' })).toHaveFocus()
+    })
+
+    it('should open an actor from the exact cast row, and go back with focus on that row', async () => {
+      const user = userEvent.setup()
+      const cast = [...castOf(5), { actor: actor(2), character: 'Second role', order: 5 }]
+      mockGets(cast)
+      renderModal()
+      await user.click(await screen.findByRole('button', { name: 'Show full cast (6)' }))
+
+      await user.click(screen.getAllByRole('button', { name: 'Actor 2' })[1])
+
+      expect(await screen.findByText('Person film')).toBeInTheDocument()
+      expect(mockAxiosGet).toHaveBeenCalledWith(API_ENDPOINTS.actor('2'))
+      expect(filmHeading()).not.toBeInTheDocument()
+
+      await user.click(backButton())
+
+      expect(screen.getAllByRole('button', { name: 'Actor 2' })[1]).toHaveFocus()
+    })
+
+    it('should discard an unsaved tier change but keep the review draft', async () => {
+      const user = userEvent.setup()
+      mockGets([{ ...castOf(1)[0], tier: 'lead' }])
+      renderModal()
+      const select = await screen.findByRole('combobox', { name: 'Tier: Actor 1 as Character 1' })
+      await user.click(screen.getByRole('button', { name: 'Add review' }))
+      await user.type(screen.getByPlaceholderText('Write your review here...'), 'Great fun')
+      await user.selectOptions(select, 'major')
+
+      await user.click(screen.getByRole('button', { name: 'Actor 1' }))
+      await screen.findByText('Person film')
+      await user.click(backButton())
+
+      expect(screen.getByRole('combobox', { name: 'Tier: Actor 1 as Character 1' })).toHaveValue('lead')
+      expect(screen.queryByRole('button', { name: 'Save cast tiers' })).not.toBeInTheDocument()
+      expect(mockClient.patch).not.toHaveBeenCalled()
+      expect(screen.getByPlaceholderText('Write your review here...')).toHaveValue('Great fun')
+    })
+
+    it('should disable the director and cast names while the cast tiers save', async () => {
+      const user = userEvent.setup()
+      const save = deferred()
+      mockClient.patch.mockReturnValue(save.promise)
+      mockGets(castOf(1))
+      renderModal({ film: { ...film, directors: [director(10)] } })
+      await user.selectOptions(await screen.findByRole('combobox', { name: 'Tier: Actor 1 as Character 1' }), 'major')
+
+      await user.click(screen.getByRole('button', { name: 'Save cast tiers' }))
+
+      expect(screen.getByRole('button', { name: 'Director 10' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Actor 1' })).toBeDisabled()
+      await act(async () => save.resolve({}))
+    })
+
+    it('should close the full modal from the person content, and show the film on reopen', async () => {
+      const user = userEvent.setup()
+      const onClose = jest.fn()
+      mockGets(castOf(1))
+      const { container, rerender } = renderModal({ onClose })
+      await user.click(await screen.findByRole('button', { name: 'Actor 1' }))
+      await screen.findByText('Person film')
+
+      await user.click(container.querySelector('.fixed.inset-0')!)
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(onClose).toHaveBeenCalledTimes(2)
+      rerender(<FilmDetailModal film={film} isOpen={false} onClose={onClose} onUpdate={jest.fn()} />)
+      rerender(<FilmDetailModal film={film} isOpen onClose={onClose} onUpdate={jest.fn()} />)
+      expect(filmHeading()).toBeInTheDocument()
+    })
+
+    it('should tell the page behind about an added film only after the modal closes', async () => {
+      const user = userEvent.setup()
+      const onUpdate = jest.fn()
+      const ModalOnPage = () => {
+        const [isOpen, setIsOpen] = useState(true)
+        return <FilmDetailModal film={film} isOpen={isOpen} onClose={() => setIsOpen(false)} onUpdate={onUpdate} />
+      }
+      mockGets(castOf(1))
+      mockClient.get.mockResolvedValue({
+        data: { data: { films: [{ tmdbId: '679', title: 'Aliens', year: 1986, imdbId: 'tt0090605', imdbRating: 8.4, imdbVotes: 950000 }], hiddenCount: 0 } },
+      })
+      render(<ModalOnPage />)
+      await user.click(await screen.findByRole('button', { name: 'Actor 1' }))
+      await user.click(screen.getByRole('button', { name: 'Load other films and IMDb ratings' }))
+      await user.click(await screen.findByRole('button', { name: 'Add Aliens (1986)' }))
+      await screen.findByText('In collection')
+
+      await user.click(backButton())
+      expect(onUpdate).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+      expect(onUpdate).toHaveBeenCalledTimes(1)
     })
   })
 })

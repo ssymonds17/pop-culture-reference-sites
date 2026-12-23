@@ -2,13 +2,15 @@
 
 import { useState, useEffect, useId, useRef } from "react"
 import axios from "axios"
-import { Actor, CastMember, Film } from "@/types"
+import { Actor, CastMember, Film, Person } from "@/types"
 import { useAuth } from "@clerk/nextjs"
 import { API_ENDPOINTS } from "@/lib/api"
 import { createAuthenticatedClient } from "@/lib/auth-api"
 import { CAST_TIER_LABELS, CAST_TIERS, CastTier } from "@/lib/castTiers"
-import { formatDirectorNames, formatDuration, getTmdbPosterUrl } from "@/lib/utils"
+import { PersonKind } from "@/lib/personKinds"
+import { formatDuration, getTmdbPosterUrl } from "@/lib/utils"
 import RatingBadge from "../Rating/RatingBadge"
+import PersonFilmsModal from "./PersonFilmsModal"
 
 const CAST_PREVIEW_SIZE = 5
 
@@ -34,6 +36,17 @@ const getSavedTiers = (cast: CastMember[] = []) => {
 
 const changedTiers = (saved: Partial<TierDraft>, draft: TierDraft) =>
   Object.fromEntries(Object.entries(draft).filter(([actorId, tier]) => saved[actorId] !== tier))
+
+const castRowKey = (member: CastMember & { actor: Actor }) => `${member.actor._id}-${member.order}`
+
+const NAME_BUTTON_CLASS =
+  "text-blue-400 hover:text-blue-300 hover:underline transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+
+// The separators of formatDirectorNames: ", " between names and " & " before the last
+const directorSeparator = (index: number, count: number) => {
+  if (index === count - 1) return ""
+  return index === count - 2 ? " & " : ", "
+}
 
 const Spinner = ({ className = "h-4 w-4" }: { className?: string }) => (
   <svg
@@ -100,6 +113,14 @@ export default function FilmDetailModal({
     confirmText: string
     status: "idle" | "deleting" | "error"
   } | null>(null)
+  // buttonKey names the clicked button, as an actor with two roles has two
+  const [selectedPerson, setSelectedPerson] = useState<{
+    person: Person
+    kind: PersonKind
+    buttonKey: string
+  } | null>(null)
+  const nameButtonsRef = useRef(new Map<string, HTMLButtonElement>())
+  const returnFocusKeyRef = useRef<string | null>(null)
   const castHeadingId = useId()
   const deleteConfirmId = useId()
 
@@ -120,7 +141,15 @@ export default function FilmDetailModal({
     setDraftTiers(null)
     setTiersError(null)
     setDeletePanel(null)
+    setSelectedPerson(null)
   }, [isOpen, film?._id])
+
+  useEffect(() => {
+    const key = returnFocusKeyRef.current
+    if (key === null || selectedPerson) return
+    returnFocusKeyRef.current = null
+    nameButtonsRef.current.get(key)?.focus()
+  }, [selectedPerson])
 
   // Drop the optimistic value once the refetched film reports the new rating
   useEffect(() => {
@@ -256,6 +285,21 @@ export default function FilmDetailModal({
     setTiersError(null)
   }
 
+  const handleOpenPerson = (person: Person, kind: PersonKind, buttonKey: string) => {
+    handleCancelTiers()
+    setSelectedPerson({ person, kind, buttonKey })
+  }
+
+  const handleBack = () => {
+    returnFocusKeyRef.current = selectedPerson?.buttonKey ?? null
+    setSelectedPerson(null)
+  }
+
+  const nameButtonRef = (key: string) => (button: HTMLButtonElement | null) => {
+    if (button) nameButtonsRef.current.set(key, button)
+    else nameButtonsRef.current.delete(key)
+  }
+
   const handleSaveReview = async () => {
     if (!film) return
     try {
@@ -320,7 +364,26 @@ export default function FilmDetailModal({
     setError(null)
   }
 
-  if (!isOpen || !film) return null
+  // Kept at the same place in every render, so it stays mounted and reports added films on close
+  const personModal = (
+    <PersonFilmsModal
+      person={selectedPerson?.person ?? null}
+      kind={selectedPerson?.kind ?? "actor"}
+      isOpen={isOpen}
+      onClose={onClose}
+      onFilmsAdded={onUpdate}
+      back={film ? { label: film.title, onBack: handleBack } : undefined}
+    />
+  )
+
+  if (!isOpen || !film || selectedPerson) {
+    return (
+      <>
+        {null}
+        {personModal}
+      </>
+    )
+  }
 
   // Show the pending value straight away so the click registers visually before
   // the PATCH and the refetch complete
@@ -346,7 +409,7 @@ export default function FilmDetailModal({
   const deleteConfirmed = currentDeletePanel?.confirmText.trim() === film.title
   const isDeletingFilm = currentDeletePanel?.status === "deleting"
 
-  return (
+  const filmContent = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={onClose}
@@ -389,7 +452,20 @@ export default function FilmDetailModal({
             {film.directors && film.directors.length > 0 && (
               <p className="text-sm text-gray-400 mt-1">
                 <span className="text-gray-500">Directed by </span>
-                {formatDirectorNames(film.directors)}
+                {film.directors.map((director, index, all) => (
+                  <span key={director._id}>
+                    <button
+                      type="button"
+                      ref={nameButtonRef(director._id)}
+                      onClick={() => handleOpenPerson(director, "director", director._id)}
+                      disabled={isSavingTiers}
+                      className={NAME_BUTTON_CLASS}
+                    >
+                      {director.displayName}
+                    </button>
+                    {directorSeparator(index, all.length)}
+                  </span>
+                ))}
               </p>
             )}
             {productionCompanies.length > 0 && (
@@ -542,11 +618,19 @@ export default function FilmDetailModal({
                 <ul aria-labelledby={castHeadingId} className="space-y-1 text-sm">
                   {visibleCast.map((member) => (
                     <li
-                      key={`${member.actor._id}-${member.order}`}
+                      key={castRowKey(member)}
                       className="flex items-center justify-between gap-3 text-gray-300"
                     >
                       <span>
-                        {member.actor.displayName}
+                        <button
+                          type="button"
+                          ref={nameButtonRef(castRowKey(member))}
+                          onClick={() => handleOpenPerson(member.actor, "actor", castRowKey(member))}
+                          disabled={isSavingTiers}
+                          className={NAME_BUTTON_CLASS}
+                        >
+                          {member.actor.displayName}
+                        </button>
                         {member.character && (
                           <span className="text-gray-500"> as {member.character}</span>
                         )}
@@ -791,5 +875,12 @@ export default function FilmDetailModal({
         </div>
       </div>
     </div>
+  )
+
+  return (
+    <>
+      {filmContent}
+      {personModal}
+    </>
   )
 }

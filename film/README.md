@@ -6,7 +6,7 @@ A Next.js web application for tracking and rating films, replacing Google Sheets
 
 - Browse and filter the film collection
 - Track watched status, ratings (1-10), ownership and reviews
-- Film details with cast, production companies and links to TMDb and IMDb
+- Film details with cast, production companies and links to TMDb and IMDb, and a link from each director and cast member to their films
 - Director and actor rankings and statistics
 - A ranked top films list for films rated 8 to 10
 - Year-based analysis with weighted scoring
