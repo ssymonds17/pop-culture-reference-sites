@@ -832,7 +832,7 @@ describe('FilmDetailModal', () => {
   describe('opening a person', () => {
     const mockClient = { get: jest.fn(), patch: jest.fn(), post: jest.fn() }
     const director = (id: number): Director => ({ ...actor(id), _id: `director${id}`, displayName: `Director ${id}`, films: [] })
-    const directors = [director(10), director(11)]
+    const directors = [director(10), director(11), director(12)]
     const filmTitle = film.title
     const filmHeading = () => screen.queryByRole('heading', { name: filmTitle })
     const backButton = () => screen.getByRole('button', { name: `Back to ${filmTitle}` })
@@ -856,7 +856,7 @@ describe('FilmDetailModal', () => {
       mockGets([])
       renderModal({ film: { ...film, directors } })
 
-      expect(screen.getByText('Directed by').parentElement).toHaveTextContent('Directed by Director 10 & Director 11')
+      expect(screen.getByText('Directed by').parentElement).toHaveTextContent('Directed by Director 10, Director 11 & Director 12')
 
       await user.click(screen.getByRole('button', { name: 'Director 11' }))
 
@@ -878,7 +878,7 @@ describe('FilmDetailModal', () => {
       renderModal()
       await user.click(await screen.findByRole('button', { name: 'Show full cast (6)' }))
 
-      await user.click(screen.getAllByRole('button', { name: 'Actor 2' })[1])
+      await user.click(screen.getAllByRole('button', { name: 'Actor 2' })[0])
 
       expect(await screen.findByText('Person film')).toBeInTheDocument()
       expect(mockAxiosGet).toHaveBeenCalledWith(API_ENDPOINTS.actor('2'))
@@ -886,7 +886,7 @@ describe('FilmDetailModal', () => {
 
       await user.click(backButton())
 
-      expect(screen.getAllByRole('button', { name: 'Actor 2' })[1]).toHaveFocus()
+      expect(screen.getAllByRole('button', { name: 'Actor 2' })[0]).toHaveFocus()
     })
 
     it('should discard an unsaved tier change but keep the review draft', async () => {

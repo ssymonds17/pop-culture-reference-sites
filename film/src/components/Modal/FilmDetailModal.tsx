@@ -42,7 +42,7 @@ const castRowKey = (member: CastMember & { actor: Actor }) => `${member.actor._i
 const NAME_BUTTON_CLASS =
   "text-blue-400 hover:text-blue-300 hover:underline transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
 
-// The separators of formatDirectorNames: ", " between names and " & " before the last
+// Same separators as formatDirectorNames
 const directorSeparator = (index: number, count: number) => {
   if (index === count - 1) return ""
   return index === count - 2 ? " & " : ", "
