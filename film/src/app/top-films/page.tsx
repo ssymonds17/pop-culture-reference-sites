@@ -87,20 +87,27 @@ export default function TopFilmsPage() {
       return bottom > barBottom && top < window.innerHeight
     }
     const row = rows.current.get(filmId)
-    // Keep the rows on the screen in place, not a row the user scrolled away from
-    const [anchorId, anchor] =
-      target || !row || isInView(row)
-        ? [filmId, target ?? row]
-        : (firstRowInView(rows.current, isInView) ?? [filmId, undefined])
+    // Use a row on the screen, because the user can scroll the film's row off the screen
+    if (!target && row && !isInView(row)) {
+      const fallback = firstRowInView(rows.current, isInView)
+      if (fallback) {
+        const [fallbackId, fallbackRow] = fallback
+        scrollAnchor.current = {
+          filmId: fallbackId,
+          top: fallbackRow.getBoundingClientRect().top,
+          isBadgeBelowBar: false,
+        }
+      }
+      return
+    }
+    const anchor = target ?? row
     if (!anchor) return
     // For a drop, use the target in place of the placed film's badge
     const badge = target ?? badges.current.get(filmId)
     scrollAnchor.current = {
-      filmId: anchorId,
+      filmId,
       top: anchor.getBoundingClientRect().top,
-      isBadgeBelowBar:
-        anchorId === filmId &&
-        (badge?.getBoundingClientRect().bottom ?? 0) > barBottom,
+      isBadgeBelowBar: (badge?.getBoundingClientRect().bottom ?? 0) > barBottom,
     }
   }, [])
 
@@ -112,14 +119,15 @@ export default function TopFilmsPage() {
     const row = rows.current.get(anchor.filmId)
     if (!row) return
     const rowTop = row.getBoundingClientRect().top
-    // A taller bar must not cover a badge that was in view, because the badge ends the move
-    const badge = badges.current.get(anchor.filmId)
-    const badgeOffset = badge ? badge.getBoundingClientRect().top - rowTop : 0
-    const minTop =
-      barBottomEdge(actionBar.current) + BADGE_GAP_BELOW_BAR - badgeOffset
-    const top = anchor.isBadgeBelowBar
-      ? Math.max(anchor.top, minTop)
-      : anchor.top
+    let top = anchor.top
+    if (anchor.isBadgeBelowBar) {
+      // A taller bar must not cover a badge that was in view, because the badge ends the move
+      const badge = badges.current.get(anchor.filmId)
+      const badgeOffset = badge ? badge.getBoundingClientRect().top - rowTop : 0
+      const minTop =
+        barBottomEdge(actionBar.current) + BADGE_GAP_BELOW_BAR - badgeOffset
+      top = Math.max(anchor.top, minTop)
+    }
     const offset = rowTop - top
     if (offset !== 0) window.scrollBy(0, offset)
   })

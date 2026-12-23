@@ -508,7 +508,7 @@ describe('TopFilmsPage', () => {
         scrollTop = 300
         scrollBy.mockClear()
 
-        // Ran goes from 50, under the targets and the move bar, to -100
+        // Ran's top goes from 50 to -100, because the target and the move bar go
         await user.click(screen.getByRole('button', { name }))
 
         expect(scrollBy).toHaveBeenCalledTimes(1)
@@ -529,6 +529,20 @@ describe('TopFilmsPage', () => {
 
       expect(scrollBy).toHaveBeenCalledTimes(1)
       expect(scrollBy).toHaveBeenCalledWith(0, -108)
+    })
+
+    it("should put the placed row where the target was when the film's row was off the screen", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Brazil'))
+      scrollTop = 400
+      scrollBy.mockClear()
+
+      // Brazil is under the bar at -50. The target is at 350 and Brazil goes to 100.
+      await user.click(target('Move Brazil to rank 6'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -250)
     })
 
     it('should not scroll when no film row is on the screen as the move ends', async () => {
