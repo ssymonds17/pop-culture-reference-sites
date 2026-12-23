@@ -87,7 +87,7 @@ describe('TopFilmsPage', () => {
       expect(screen.getByRole('button', { name: 'Rating 10 tier, 2 films' })).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByRole('button', { name: 'Rating 9 tier, 1 film' })).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByRole('button', { name: 'Rating 8 tier, 3 films' })).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.queryByText(/· \d+ films?/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^\d+ films?$/)).not.toBeInTheDocument()
     })
 
     it('should collapse a tier on a click and show its film count', async () => {
@@ -97,7 +97,8 @@ describe('TopFilmsPage', () => {
       await user.click(tierHeader(8))
 
       expect(tierHeader(8)).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.getByText('· 3 films')).toBeInTheDocument()
+      expect(screen.getByText('3 films')).toBeInTheDocument()
+      expect(tierHeader(8)).not.toHaveTextContent('3 films')
       expect(screen.queryByRole('heading', { name: 'Brazil' })).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Seven' })).not.toBeInTheDocument()
     })
@@ -108,7 +109,7 @@ describe('TopFilmsPage', () => {
 
       await user.click(tierHeader(9))
 
-      expect(screen.getByText('· 1 film')).toBeInTheDocument()
+      expect(screen.getByText('1 film')).toBeInTheDocument()
     })
 
     it('should expand a collapsed tier on a second click', async () => {
@@ -120,7 +121,7 @@ describe('TopFilmsPage', () => {
 
       expect(tierHeader(8)).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByRole('heading', { name: 'Brazil' })).toBeInTheDocument()
-      expect(screen.queryByText('· 3 films')).not.toBeInTheDocument()
+      expect(screen.queryByText('3 films')).not.toBeInTheDocument()
     })
 
     it('should not change the other tiers when one tier collapses', async () => {
