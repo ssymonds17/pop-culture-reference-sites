@@ -87,18 +87,20 @@ export default function TopFilmsPage() {
       return bottom > barBottom && top < window.innerHeight
     }
     const row = rows.current.get(filmId)
-    // Keep the rows on the screen still, not a row the user scrolled away from
+    // Keep the rows on the screen in place, not a row the user scrolled away from
     const [anchorId, anchor] =
       target || !row || isInView(row)
         ? [filmId, target ?? row]
         : (firstRowInView(rows.current, isInView) ?? [filmId, undefined])
     if (!anchor) return
     // For a drop, use the target in place of the placed film's badge
-    const badge = target ?? badges.current.get(anchorId)
+    const badge = target ?? badges.current.get(filmId)
     scrollAnchor.current = {
       filmId: anchorId,
       top: anchor.getBoundingClientRect().top,
-      isBadgeBelowBar: (badge?.getBoundingClientRect().bottom ?? 0) > barBottom,
+      isBadgeBelowBar:
+        anchorId === filmId &&
+        (badge?.getBoundingClientRect().bottom ?? 0) > barBottom,
     }
   }, [])
 

@@ -67,15 +67,16 @@ const savedIds = (call = 0) => mockPut.mock.calls[call][1].filmIds
 const row = (title: string) => screen.getByRole('heading', { level: 3, name: title }).closest('li') as HTMLElement
 
 // jsdom has no layout. Each list item is 100 px tall and a 40 px badge is 16 px below its row's top.
-// The move bar pushes the list and the bottom of the sticky bar down 50 px.
+// The move bar pushes the list and the bottom of the sticky bar down by its height.
 let idleBarBottom = 60
+let moveBarHeight = 50
 let scrollTop = 0
-const fakeBarBottom = () => idleBarBottom + (moveBar() ? 50 : 0)
+const fakeBarBottom = () => idleBarBottom + (moveBar() ? moveBarHeight : 0)
 const fakeTop = (element: Element) => {
   const item = element.closest('li')
   const index = item ? Array.from(document.querySelectorAll('li')).indexOf(item) : 0
   const badgeOffset = element.hasAttribute('aria-pressed') ? 16 : 0
-  return index * 100 + badgeOffset + (moveBar() ? 50 : 0) - scrollTop
+  return index * 100 + badgeOffset + (moveBar() ? moveBarHeight : 0) - scrollTop
 }
 
 describe('TopFilmsPage', () => {
@@ -373,6 +374,7 @@ describe('TopFilmsPage', () => {
 
     beforeEach(() => {
       idleBarBottom = 60
+      moveBarHeight = 50
       scrollTop = 0
     })
 
@@ -488,11 +490,57 @@ describe('TopFilmsPage', () => {
       scrollTop = 300
       scrollBy.mockClear()
 
-      // Heat is above the screen, so Ran, the first row below the bar, goes from 50 to -100
+      // Heat is above the screen, so Ran, the first row that shows below the bar, goes from 50 to -100
       await user.keyboard('{Escape}')
 
       expect(scrollBy).toHaveBeenCalledTimes(1)
       expect(scrollBy).toHaveBeenCalledWith(0, -150)
+    })
+
+    it.each(['Cancel', 'Reset', 'Save order'])(
+      'should keep the first row in view in place when %s ends a move off the screen',
+      async (name) => {
+        const user = userEvent.setup()
+        await renderPage()
+        await user.click(badge('Seven'))
+        await user.click(target('Move Seven to rank 4'))
+        await user.click(badge('Heat'))
+        scrollTop = 300
+        scrollBy.mockClear()
+
+        // Ran goes from 50, under the targets and the move bar, to -100
+        await user.click(screen.getByRole('button', { name }))
+
+        expect(scrollBy).toHaveBeenCalledTimes(1)
+        expect(scrollBy).toHaveBeenCalledWith(0, -150)
+      }
+    )
+
+    it('should not move the first row in view to show its badge when the move ends', async () => {
+      moveBarHeight = 8
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Heat'))
+      scrollTop = 280
+      scrollBy.mockClear()
+
+      // Ran's row is at 28 and its badge at 44 to 84 is partly under the bar at 68
+      await user.keyboard('{Escape}')
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -108)
+    })
+
+    it('should not scroll when no film row is on the screen as the move ends', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Heat'))
+      scrollTop = 5000
+      scrollBy.mockClear()
+
+      await user.keyboard('{Escape}')
+
+      expect(scrollBy).not.toHaveBeenCalled()
     })
 
     it('should keep the placed badge below the bar after a drop on a target that is partly under it', async () => {
