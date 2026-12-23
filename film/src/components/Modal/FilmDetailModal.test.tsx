@@ -655,7 +655,7 @@ describe('FilmDetailModal', () => {
       expect(deleteButton()).toBeInTheDocument()
     })
 
-    it('should send no DELETE until Delete is clicked', async () => {
+    it('should send no DELETE while the title is typed', async () => {
       const user = userEvent.setup()
       renderModal()
 
