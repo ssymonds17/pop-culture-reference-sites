@@ -1,14 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import axios from "axios"
 import { useAuth } from "@clerk/nextjs"
 import Skeleton from "react-loading-skeleton"
 import "react-loading-skeleton/dist/skeleton.css"
 import { API_ENDPOINTS } from "@/lib/api"
 import { createAuthenticatedClient } from "@/lib/auth-api"
-import { groupIntoTiers, RankedFilm } from "@/lib/topFilms"
+import { groupIntoTiers, moveFilm, RankedFilm } from "@/lib/topFilms"
 import ProtectedRoute from "@/components/Auth/ProtectedRoute"
+import MoveBar from "@/components/TopFilms/MoveBar"
 import TierSection from "@/components/TopFilms/TierSection"
 
 const SkeletonList = () => (
@@ -41,6 +42,27 @@ export default function TopFilmsPage() {
   const [collapsedRatings, setCollapsedRatings] = useState<Set<number>>(
     () => new Set()
   )
+  const [movingId, setMovingId] = useState<string | null>(null)
+  const badges = useRef(new Map<string, HTMLButtonElement>())
+  const pendingFocusId = useRef<string | null>(null)
+
+  useEffect(() => {
+    const filmId = pendingFocusId.current
+    if (!filmId) return
+    pendingFocusId.current = null
+    badges.current.get(filmId)?.focus({ preventScroll: true })
+  })
+
+  useEffect(() => {
+    if (!movingId) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      pendingFocusId.current = movingId
+      setMovingId(null)
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [movingId])
 
   useEffect(() => {
     const fetchTopFilms = async () => {
@@ -64,31 +86,35 @@ export default function TopFilmsPage() {
     films.length === initialOrder.length &&
     films.some((film, index) => film._id !== initialOrder[index])
 
-  const handlePlace = (index: number, newRank: number) => {
+  const badgeRef = (filmId: string) => (element: HTMLButtonElement | null) => {
+    if (element) badges.current.set(filmId, element)
+    else badges.current.delete(filmId)
+  }
+
+  const cancelMove = () => {
+    pendingFocusId.current = movingId
+    setMovingId(null)
+  }
+
+  const handleBadgeClick = (filmId: string) => {
+    if (filmId === movingId) cancelMove()
+    else setMovingId(filmId)
+  }
+
+  const handleDrop = (rank: number) => {
+    if (!movingId) return
     setSuccessMessage(null)
     setError(null)
-    setFilms((prev) => {
-      const targetIndex = newRank - 1
-      if (
-        index < 0 ||
-        index >= prev.length ||
-        targetIndex < 0 ||
-        targetIndex >= prev.length ||
-        targetIndex === index
-      ) {
-        return prev
-      }
-      // The dropdown only offers ranks within the film's own tier, so a move
-      // always stays inside that tier and preserves the tier grouping.
-      const next = [...prev]
-      const [moved] = next.splice(index, 1)
-      next.splice(targetIndex, 0, moved)
-      return next.map((film, i) => ({ ...film, rank: i + 1 }))
-    })
+    setFilms((prev) =>
+      moveFilm(prev, prev.findIndex((film) => film._id === movingId), rank)
+    )
+    pendingFocusId.current = movingId
+    setMovingId(null)
   }
 
   const handleSave = async () => {
     if (!isDirty) return
+    setMovingId(null)
     try {
       setIsSaving(true)
       setError(null)
@@ -110,6 +136,7 @@ export default function TopFilmsPage() {
   }
 
   const handleReset = () => {
+    setMovingId(null)
     setFilms((prev) => {
       const byId = new Map(prev.map((f) => [f._id, f]))
       return initialOrder
@@ -130,6 +157,8 @@ export default function TopFilmsPage() {
     })
   }
 
+  const movingFilm = films.find((film) => film._id === movingId)
+
   const renderBody = () => {
     if (isLoading) return <SkeletonList />
     if (films.length === 0) return <EmptyState />
@@ -141,7 +170,10 @@ export default function TopFilmsPage() {
             tier={tier}
             isCollapsed={collapsedRatings.has(tier.rating)}
             onToggle={handleToggleTier}
-            onPlace={handlePlace}
+            movingId={movingId}
+            onBadgeClick={handleBadgeClick}
+            onDrop={handleDrop}
+            badgeRef={badgeRef}
           />
         ))}
       </div>
@@ -154,13 +186,14 @@ export default function TopFilmsPage() {
         <div>
           <h1 className="text-4xl font-bold mb-2">Top Films</h1>
           <p className="text-gray-400">
-            Rank your 8, 9, and 10-rated films by choosing a position within
-            each tier. Films can only be moved within their own tier.
+            Tap a film&apos;s rank to move it, then choose a slot in its tier.
+            Tap a tier&apos;s rating to collapse it.
           </p>
         </div>
 
         {/* Action bar - pins to the top of the viewport while scrolling the list */}
-        <div className="sticky top-0 z-30 -mx-4 px-4 py-3 flex items-center justify-end gap-3 bg-gray-950/95 backdrop-blur border-b border-gray-800">
+        <div className="sticky top-0 z-30 -mx-4 px-4 py-3 flex flex-wrap items-center justify-end gap-3 bg-gray-950/95 backdrop-blur border-b border-gray-800">
+          {movingFilm && <MoveBar film={movingFilm} onCancel={cancelMove} />}
           {isDirty && !isSaving && (
             <button
               onClick={handleReset}

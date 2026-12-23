@@ -1,14 +1,18 @@
 "use client"
 
 import RatingBadge from "@/components/Rating/RatingBadge"
-import { Tier } from "@/lib/topFilms"
+import { getMoveTargets, Tier } from "@/lib/topFilms"
 import FilmRow from "./FilmRow"
+import MoveTargetRow from "./MoveTargetRow"
 
 interface TierSectionProps {
   tier: Tier
   isCollapsed: boolean
   onToggle: (rating: number) => void
-  onPlace: (index: number, newRank: number) => void
+  movingId: string | null
+  onBadgeClick: (filmId: string) => void
+  onDrop: (rank: number) => void
+  badgeRef: (filmId: string) => (element: HTMLButtonElement | null) => void
 }
 
 const filmCount = (count: number) => `${count} ${count === 1 ? "film" : "films"}`
@@ -17,10 +21,30 @@ export default function TierSection({
   tier,
   isCollapsed,
   onToggle,
-  onPlace,
+  movingId,
+  onBadgeClick,
+  onDrop,
+  badgeRef,
 }: TierSectionProps) {
   const listId = `tier-${tier.rating}-films`
-  const tierRanks = tier.films.map((film) => film.rank)
+  const movingFilm = tier.films.find((film) => film._id === movingId)
+  const targets = new Map(
+    movingFilm
+      ? getMoveTargets(tier.films, movingFilm._id).map((target) => [target.before, target.rank])
+      : []
+  )
+  const renderTarget = (before: number) => {
+    const rank = targets.get(before)
+    if (!movingFilm || rank === undefined) return null
+    return (
+      <MoveTargetRow
+        key={`target-${before}`}
+        title={movingFilm.title}
+        rank={rank}
+        onSelect={onDrop}
+      />
+    )
+  }
 
   return (
     <section className="pt-12 first:pt-4">
@@ -28,6 +52,7 @@ export default function TierSection({
         <button
           type="button"
           onClick={() => onToggle(tier.rating)}
+          disabled={Boolean(movingFilm)}
           aria-expanded={!isCollapsed}
           aria-controls={listId}
           aria-label={`Rating ${tier.rating} tier, ${filmCount(tier.films.length)}`}
@@ -54,18 +79,20 @@ export default function TierSection({
       {!isCollapsed && (
         <ol
           id={listId}
-          start={tierRanks[0]}
           className="list-none space-y-2 pl-0"
         >
-          {tier.films.map((film) => (
+          {tier.films.flatMap((film, index) => [
+            renderTarget(index),
             <FilmRow
               key={film._id}
               film={film}
-              index={film.rank - 1}
-              tierRanks={tierRanks}
-              onPlace={onPlace}
-            />
-          ))}
+              canMove={tier.films.length > 1}
+              isMoving={film._id === movingId}
+              onBadgeClick={onBadgeClick}
+              badgeRef={badgeRef(film._id)}
+            />,
+          ])}
+          {renderTarget(tier.films.length)}
         </ol>
       )}
     </section>

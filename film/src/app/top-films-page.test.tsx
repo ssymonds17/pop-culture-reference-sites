@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axios from 'axios'
 import TopFilmsPage from './top-films/page'
+import { API_ENDPOINTS } from '@/lib/api'
 import { RankedFilm } from '@/lib/topFilms'
 
 // A factory avoids loading axios's ESM browser build, which Jest cannot parse.
@@ -16,6 +17,8 @@ jest.mock('@clerk/nextjs', () => ({
 }))
 
 const mockAxiosGet = axios.get as jest.Mock
+const mockAxiosCreate = axios.create as jest.Mock
+const mockPut = jest.fn()
 
 const film = (title: string, rating: number, rank: number): RankedFilm => ({
   _id: title.toLowerCase().replace(/\W+/g, '-'),
@@ -47,9 +50,25 @@ const renderPage = async () => {
 const tierHeader = (rating: number) =>
   screen.getByRole('button', { name: new RegExp(`^Rating ${rating} tier`) })
 
+const badge = (title: string) =>
+  screen.getByRole('button', { name: new RegExp(`^Change rank for ${title},`) })
+
+const target = (name: string) => screen.getByRole('button', { name })
+
+const targetNames = () =>
+  screen.queryAllByRole('button', { name: /^Move .* to rank \d+$/ }).map((button) => button.textContent)
+
+const filmOrder = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+
+const moveBar = () => screen.queryByRole('group', { name: 'Moving film' })
+
+const savedIds = (call = 0) => mockPut.mock.calls[call][1].filmIds
+
 describe('TopFilmsPage', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockAxiosCreate.mockReturnValue({ put: mockPut })
+    mockPut.mockResolvedValue({ data: {} })
   })
 
   describe('tier headers', () => {
@@ -113,6 +132,184 @@ describe('TopFilmsPage', () => {
       const list = document.getElementById(tierHeader(8).getAttribute('aria-controls') ?? '')
 
       expect(list).toContainElement(screen.getByRole('heading', { name: 'Seven' }))
+    })
+  })
+
+  describe('moving a film', () => {
+    it('should show the moving film in the bar and the targets of its tier only', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+
+      const bar = within(moveBar() as HTMLElement)
+      expect(bar.getByText('Fargo')).toBeInTheDocument()
+      expect(bar.getByText('1995 · rank 5')).toBeInTheDocument()
+      expect(bar.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+      expect(targetNames()).toEqual(['Move Fargo to rank 4', 'Move Fargo to rank 6'])
+    })
+
+    it('should show visible target text without the title', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Brazil'))
+
+      expect(target('Move Brazil to rank 5')).toHaveTextContent(/^Move\s*Brazil\s*to rank 5$/)
+      expect(within(target('Move Brazil to rank 5')).getByText('Brazil')).toHaveClass('sr-only')
+    })
+
+    it('should not show a dialog on a badge tap', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Heat'))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Move to rank' })).not.toBeInTheDocument()
+    })
+
+    it('should place the film on a target tap, end the move and save the new order', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+
+      expect(filmOrder()).toEqual(['Heat', 'Alien', 'Ran', 'Seven', 'Brazil', 'Fargo'])
+      expect(moveBar()).not.toBeInTheDocument()
+      expect(targetNames()).toEqual([])
+      expect(mockPut).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: 'Save order' }))
+
+      expect(mockPut).toHaveBeenCalledWith(API_ENDPOINTS.topFilms, {
+        filmIds: ['heat', 'alien', 'ran', 'seven', 'brazil', 'fargo'],
+      })
+    })
+
+    it('should save two moves together in one request', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Alien'))
+      await user.click(target('Move Alien to rank 1'))
+      await user.click(badge('Brazil'))
+      await user.click(target('Move Brazil to rank 6'))
+      await user.click(screen.getByRole('button', { name: 'Save order' }))
+
+      expect(mockPut).toHaveBeenCalledTimes(1)
+      expect(savedIds()).toEqual(['alien', 'heat', 'ran', 'fargo', 'seven', 'brazil'])
+    })
+
+    it.each([
+      ['Cancel', (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Cancel' }))],
+      ['Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+      ['a tap on the same badge', (user: ReturnType<typeof userEvent.setup>) => user.click(badge('Fargo'))],
+    ])('should end the move with no change on %s', async (_, endMove) => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+      expect(moveBar()).toBeInTheDocument()
+      await endMove(user)
+
+      expect(moveBar()).not.toBeInTheDocument()
+      expect(targetNames()).toEqual([])
+      expect(filmOrder()).toEqual(['Heat', 'Alien', 'Ran', 'Brazil', 'Fargo', 'Seven'])
+      expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled()
+    })
+
+    it('should switch the move on a tap on a different badge', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+      await user.click(badge('Heat'))
+
+      expect(within(moveBar() as HTMLElement).getByText('Heat')).toBeInTheDocument()
+      expect(targetNames()).toEqual(['Move Heat to rank 2'])
+    })
+
+    it('should cancel the move and restore the order on Reset', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      await user.click(badge('Heat'))
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+
+      expect(moveBar()).not.toBeInTheDocument()
+      expect(targetNames()).toEqual([])
+      expect(filmOrder()).toEqual(['Heat', 'Alien', 'Ran', 'Brazil', 'Fargo', 'Seven'])
+    })
+
+    it('should save and end the move on Save order during a move', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      await user.click(badge('Heat'))
+      await user.click(screen.getByRole('button', { name: 'Save order' }))
+
+      expect(savedIds()).toEqual(['heat', 'alien', 'ran', 'seven', 'brazil', 'fargo'])
+      expect(moveBar()).not.toBeInTheDocument()
+      expect(targetNames()).toEqual([])
+    })
+
+    it('should disable the badge of a film alone in its tier', async () => {
+      await renderPage()
+
+      expect(badge('Ran')).toBeDisabled()
+    })
+
+    it("should disable the moving tier's header only", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+
+      expect(tierHeader(8)).toBeDisabled()
+      expect(tierHeader(9)).toBeEnabled()
+      expect(tierHeader(10)).toBeEnabled()
+    })
+
+    it('should mark the moving badge as pressed', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      expect(badge('Fargo')).toHaveAttribute('aria-pressed', 'false')
+
+      await user.click(badge('Fargo'))
+
+      expect(badge('Fargo')).toHaveAttribute('aria-pressed', 'true')
+      expect(badge('Brazil')).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it("should focus the placed film's badge after a drop", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+
+      expect(badge('Seven')).toHaveFocus()
+    })
+
+    it.each([
+      ['Cancel', (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Cancel' }))],
+      ['Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+    ])("should focus the moving film's badge after %s", async (_, endMove) => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+      expect(moveBar()).toBeInTheDocument()
+      await endMove(user)
+
+      expect(badge('Fargo')).toHaveFocus()
     })
   })
 })

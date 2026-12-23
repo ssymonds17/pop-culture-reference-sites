@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { RankedFilm } from "@/lib/topFilms"
 import {
   formatDirectorNames,
@@ -10,18 +9,26 @@ import {
 
 interface FilmRowProps {
   film: RankedFilm
-  index: number
-  tierRanks: number[]
-  onPlace: (index: number, newRank: number) => void
+  canMove: boolean
+  isMoving: boolean
+  onBadgeClick: (filmId: string) => void
+  badgeRef: (element: HTMLButtonElement | null) => void
 }
 
-export default function FilmRow({ film, index, tierRanks, onPlace }: FilmRowProps) {
-  const [isRankModalOpen, setIsRankModalOpen] = useState(false)
-  const canReorder = tierRanks.length > 1
-
+export default function FilmRow({
+  film,
+  canMove,
+  isMoving,
+  onBadgeClick,
+  badgeRef,
+}: FilmRowProps) {
   return (
     <li>
-      <div className="flex items-stretch">
+      <div
+        className={`flex items-stretch rounded-lg py-2 ${
+          isMoving ? "ring-2 ring-film-400 bg-film-400/10" : ""
+        }`}
+      >
         {/* Left half: poster pushed to the centre line (under the tier badge) */}
         <div className="w-1/2 flex justify-end pr-4">
           <div className="relative w-40 sm:w-56 shrink-0 overflow-hidden rounded-lg border border-gray-800">
@@ -37,10 +44,16 @@ export default function FilmRow({ film, index, tierRanks, onPlace }: FilmRowProp
               </div>
             )}
             <button
-              onClick={() => canReorder && setIsRankModalOpen(true)}
-              disabled={!canReorder}
+              ref={badgeRef}
+              onClick={() => onBadgeClick(film._id)}
+              disabled={!canMove}
+              aria-pressed={isMoving}
               aria-label={`Change rank for ${film.title}, currently rank ${film.rank}`}
-              className="absolute top-2 right-2 inline-flex items-center justify-center min-w-10 h-10 px-2 rounded-full bg-gray-900/90 text-film-400 font-bold text-lg ring-2 ring-black/40 shadow-md transition-colors enabled:hover:bg-gray-800 enabled:hover:text-film-300 disabled:cursor-default"
+              className={`absolute top-2 right-2 inline-flex items-center justify-center min-w-10 h-10 px-2 rounded-full font-bold text-lg ring-2 ring-black/40 shadow-md transition-colors disabled:cursor-default ${
+                isMoving
+                  ? "bg-film-400 text-gray-950"
+                  : "bg-gray-900/90 text-film-400 enabled:hover:bg-gray-800 enabled:hover:text-film-300"
+              }`}
             >
               {film.rank}
             </button>
@@ -66,47 +79,6 @@ export default function FilmRow({ film, index, tierRanks, onPlace }: FilmRowProp
           </div>
         </div>
       </div>
-
-      {isRankModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setIsRankModalOpen(false)}
-        >
-          <div
-            className="bg-gray-900 border border-gray-800 rounded-lg p-6 max-w-sm w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="text-lg font-bold mb-1">Move to rank</h2>
-            <p className="text-gray-400 text-sm mb-4 truncate">{film.title}</p>
-            <div className="grid grid-cols-5 gap-2">
-              {tierRanks.map((rank) => (
-                <button
-                  key={rank}
-                  onClick={() => {
-                    onPlace(index, rank)
-                    setIsRankModalOpen(false)
-                  }}
-                  className={`py-2 rounded font-medium transition-colors ${
-                    rank === film.rank
-                      ? "bg-blue-600 text-white"
-                      : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                  }`}
-                >
-                  {rank}
-                </button>
-              ))}
-            </div>
-            <div className="flex justify-end mt-6">
-              <button
-                onClick={() => setIsRankModalOpen(false)}
-                className="px-4 py-2 bg-gray-800 text-gray-300 rounded hover:bg-gray-700 transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </li>
   )
 }
