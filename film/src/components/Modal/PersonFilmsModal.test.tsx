@@ -132,7 +132,7 @@ describe("PersonFilmsModal", () => {
       screen.getByRole("heading", { name: "Sigourney Weaver" }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText("2 films · 1 seen · 9.00 avg points"),
+      screen.getByText("2 films · 1 seen · 10 points · 9.00 avg points"),
     ).toBeInTheDocument()
     expect(await screen.findByText("Galaxy Quest")).toBeInTheDocument()
   })
@@ -484,6 +484,7 @@ describe("PersonFilmsModal", () => {
             totalFilms: 3,
             seenFilms: 2,
             averageRating: 8.5,
+            totalPoints: 14.5,
             films,
           },
         },
@@ -492,7 +493,7 @@ describe("PersonFilmsModal", () => {
       render(renderModal(person))
 
       expect(
-        await screen.findByText("3 films · 2 seen · 8.50 avg points"),
+        await screen.findByText("3 films · 2 seen · 14.5 points · 8.50 avg points"),
       ).toBeInTheDocument()
     })
 
@@ -502,7 +503,7 @@ describe("PersonFilmsModal", () => {
       render(renderModal(person, true, "director"))
 
       expect(
-        await screen.findByText("2 films · 1 seen · 9.00 avg rating"),
+        await screen.findByText("2 films · 1 seen · 10 points · 9.00 avg rating"),
       ).toBeInTheDocument()
     })
 
@@ -514,18 +515,41 @@ describe("PersonFilmsModal", () => {
       render(renderModal({ ...person, averageRating: 0 }))
 
       expect(
-        await screen.findByText("2 films · 1 seen · 0.00 avg points"),
+        await screen.findByText("2 films · 1 seen · 10 points · 0.00 avg points"),
       ).toBeInTheDocument()
     })
 
     it("should leave the average out when there is none", async () => {
-      const noAverage = { ...person, seenFilms: 0, averageRating: undefined }
+      const noAverage = {
+        ...person,
+        seenFilms: 0,
+        averageRating: undefined,
+        totalPoints: 0,
+      }
       mockAxiosGet.mockResolvedValueOnce({ data: { data: { ...noAverage, films } } })
 
       render(renderModal(noAverage))
 
-      expect(await screen.findByText("2 films · 0 seen")).toBeInTheDocument()
+      expect(await screen.findByText("2 films · 0 seen · 0 points")).toBeInTheDocument()
     })
+
+    it.each([
+      [12.4, "12.4 points"],
+      [0, "0 points"],
+    ])(
+      "should show a total of %s as %s",
+      async (totalPoints, label) => {
+        mockAxiosGet.mockResolvedValueOnce({
+          data: { data: { ...person, totalPoints, films } },
+        })
+
+        render(renderModal({ ...person, totalPoints }))
+
+        expect(
+          await screen.findByText(`2 films · 1 seen · ${label} · 9.00 avg points`),
+        ).toBeInTheDocument()
+      },
+    )
 
     it("should link to IMDb from the person passed in before the films load", () => {
       mockAxiosGet.mockReturnValueOnce(deferred().promise)
