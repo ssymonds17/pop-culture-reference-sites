@@ -657,6 +657,26 @@ describe('FilmDetailModal', () => {
       expect(mockDelete).toHaveBeenCalledTimes(1)
     })
 
+    it('should send no DELETE on Enter while the title does not match', async () => {
+      const user = userEvent.setup()
+      renderModal()
+      await openPanel(user)
+
+      await user.type(confirmField(), `${film.title.toLowerCase()}{Enter}`)
+
+      expect(mockDelete).not.toHaveBeenCalled()
+    })
+
+    it('should send one DELETE on Enter when the title matches', async () => {
+      const user = userEvent.setup()
+      renderModal()
+      await openPanel(user)
+
+      await user.type(confirmField(), `${film.title}{Enter}`)
+
+      expect(mockDelete).toHaveBeenCalledTimes(1)
+    })
+
     it('should delete the film, then close the modal and refetch', async () => {
       const user = userEvent.setup()
       const onClose = jest.fn()
@@ -691,8 +711,9 @@ describe('FilmDetailModal', () => {
       const user = userEvent.setup()
       const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
       const onClose = jest.fn()
+      const onUpdate = jest.fn()
       mockDelete.mockRejectedValue(Object.assign(new Error('Bad gateway'), { response: { status: 502 } }))
-      renderModal({ onClose })
+      renderModal({ onClose, onUpdate })
 
       await openPanel(user)
       await user.type(confirmField(), film.title)
@@ -701,6 +722,7 @@ describe('FilmDetailModal', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete film')
       expect(confirmField()).toHaveValue(film.title)
       expect(onClose).not.toHaveBeenCalled()
+      expect(onUpdate).not.toHaveBeenCalled()
       consoleError.mockRestore()
     })
 
@@ -729,6 +751,20 @@ describe('FilmDetailModal', () => {
 
       mockDetails({ cast: [] })
       rerender(<FilmDetailModal film={film} isOpen onClose={jest.fn()} onUpdate={jest.fn()} />)
+      expect(screen.queryByLabelText('Type the film title to confirm')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Delete film' })).toBeInTheDocument()
+    })
+
+    it('should close the panel and clear the text when the modal closes and opens again', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderModal()
+      await openPanel(user)
+      await user.type(confirmField(), film.title)
+
+      rerender(<FilmDetailModal film={film} isOpen={false} onClose={jest.fn()} onUpdate={jest.fn()} />)
+      mockDetails({ cast: [] })
+      rerender(<FilmDetailModal film={film} isOpen onClose={jest.fn()} onUpdate={jest.fn()} />)
+
       expect(screen.queryByLabelText('Type the film title to confirm')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Delete film' })).toBeInTheDocument()
     })
