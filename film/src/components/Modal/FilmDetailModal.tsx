@@ -641,7 +641,7 @@ export default function FilmDetailModal({
                     disabled={isDeletingReview}
                     className="text-sm text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                   >
-                    {isDeletingReview ? "Deleting..." : "Delete"}
+                    {isDeletingReview ? "Deleting..." : "Delete review"}
                   </button>
                 )}
                 <button
@@ -766,7 +766,7 @@ export default function FilmDetailModal({
                 disabled={!deleteConfirmed || isDeletingFilm}
                 className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isDeletingFilm ? "Deleting..." : "Delete"}
+                {isDeletingFilm ? "Deleting..." : "Delete film"}
               </button>
             </div>
           </form>

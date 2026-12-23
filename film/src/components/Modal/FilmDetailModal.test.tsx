@@ -627,7 +627,7 @@ describe('FilmDetailModal', () => {
     const openPanel = (user: ReturnType<typeof userEvent.setup>) =>
       user.click(screen.getByRole('button', { name: 'Delete film' }))
     const confirmField = () => screen.getByLabelText('Type the film title to confirm')
-    const deleteButton = () => screen.getByRole('button', { name: 'Delete' })
+    const deleteButton = () => screen.getByRole('button', { name: 'Delete film' })
 
     it('should enable Delete only when the typed text matches the title, ignoring outer spaces', async () => {
       const user = userEvent.setup()
@@ -643,6 +643,16 @@ describe('FilmDetailModal', () => {
       await user.clear(confirmField())
       await user.type(confirmField(), `  ${film.title} `)
       expect(deleteButton()).toBeEnabled()
+    })
+
+    it('should name the review and film delete buttons apart', async () => {
+      const user = userEvent.setup()
+      renderModal({ film: { ...film, review: 'Great fun' } })
+
+      await openPanel(user)
+
+      expect(screen.getByRole('button', { name: 'Delete review' })).toBeInTheDocument()
+      expect(deleteButton()).toBeInTheDocument()
     })
 
     it('should send no DELETE until Delete is clicked', async () => {
