@@ -81,11 +81,13 @@ src/
 │   ├── Rating/       # Rating badges
 │   ├── Stats/        # Statistics components
 │   ├── Table/        # Data tables
+│   ├── TopFilms/     # Top films tiers, rows and move bar
 │   └── Years/        # Year components
 ├── lib/              # Utilities
 │   ├── api.ts        # API endpoints
 │   ├── auth-api.ts   # Authenticated API client
 │   ├── personKinds.ts # Labels and endpoints for directors and actors
+│   ├── topFilms.ts   # Top films tiers and moves
 │   └── utils.ts      # Helper functions
 ├── middleware.ts     # Clerk middleware
 └── types/            # TypeScript types

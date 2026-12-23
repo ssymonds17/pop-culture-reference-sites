@@ -1,5 +1,3 @@
-"use client"
-
 import { RankedFilm } from "@/lib/topFilms"
 import {
   formatDirectorNames,
@@ -8,6 +6,11 @@ import {
 } from "@/lib/utils"
 
 export type PlacedHighlight = "on" | "fading"
+
+export interface PlacedFilm {
+  filmId: string
+  highlight: PlacedHighlight
+}
 
 interface FilmRowProps {
   film: RankedFilm

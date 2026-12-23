@@ -43,6 +43,14 @@ describe('moveFilm', () => {
   it('does not change the list for a rank outside it', () => {
     expect(moveFilm(films, 0, 5)).toBe(films)
   })
+
+  it('does not change the list for a film that is not in it', () => {
+    expect(moveFilm(films, -1, 2)).toBe(films)
+  })
+
+  it("does not change the list for the film's own rank", () => {
+    expect(moveFilm(films, 1, 2)).toBe(films)
+  })
 })
 
 describe('getMoveTargets', () => {

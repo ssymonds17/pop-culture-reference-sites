@@ -37,7 +37,7 @@ const topFilms = [
   film('Alien', 10, 2),
   film('Ran', 9, 3),
   film('Brazil', 8, 4),
-  film('Fargo', 8, 5),
+  { ...film('Fargo', 8, 5), posterPath: '/fargo.jpg' },
   film('Seven', 8, 6),
 ]
 
@@ -66,11 +66,15 @@ const savedIds = (call = 0) => mockPut.mock.calls[call][1].filmIds
 
 const row = (title: string) => screen.getByRole('heading', { level: 3, name: title }).closest('li') as HTMLElement
 
-// jsdom has no layout: each list item is 100 px tall, and the move bar pushes the list down 50 px
+// jsdom has no layout: each list item is 100 px tall, a badge is 16 px below its row's top,
+// and the move bar pushes the list and the sticky bar's bottom down 50 px
+let idleBarBottom = 60
+const fakeBarBottom = () => idleBarBottom + (moveBar() ? 50 : 0)
 const fakeTop = (element: Element) => {
   const item = element.closest('li')
   const index = item ? Array.from(document.querySelectorAll('li')).indexOf(item) : 0
-  return index * 100 + (moveBar() ? 50 : 0)
+  const badgeOffset = element.hasAttribute('aria-pressed') ? 16 : 0
+  return index * 100 + badgeOffset + (moveBar() ? 50 : 0)
 }
 
 describe('TopFilmsPage', () => {
@@ -155,6 +159,10 @@ describe('TopFilmsPage', () => {
       const bar = within(moveBar() as HTMLElement)
       expect(bar.getByText('Fargo')).toBeInTheDocument()
       expect(bar.getByText('1995 · rank 5')).toBeInTheDocument()
+      expect((moveBar() as HTMLElement).querySelector('img')).toHaveAttribute(
+        'src',
+        'https://image.tmdb.org/t/p/w92/fargo.jpg'
+      )
       expect(bar.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
       expect(targetNames()).toEqual(['Move Fargo to rank 4', 'Move Fargo to rank 6'])
     })
@@ -295,6 +303,8 @@ describe('TopFilmsPage', () => {
       await user.click(badge('Fargo'))
 
       expect(badge('Fargo')).toHaveAttribute('aria-pressed', 'true')
+      expect(row('Fargo')).toHaveClass('ring-film-400', 'bg-film-400/10')
+      expect(row('Brazil')).not.toHaveClass('ring-film-400')
       expect(badge('Brazil')).toHaveAttribute('aria-pressed', 'false')
     })
 
@@ -331,8 +341,13 @@ describe('TopFilmsPage', () => {
       jest
         .spyOn(Element.prototype, 'getBoundingClientRect')
         .mockImplementation(function (this: Element) {
+          if (this.classList.contains('sticky')) return { bottom: fakeBarBottom() } as DOMRect
           return { top: fakeTop(this) } as DOMRect
         })
+    })
+
+    beforeEach(() => {
+      idleBarBottom = 60
     })
 
     afterAll(() => {
@@ -347,6 +362,27 @@ describe('TopFilmsPage', () => {
 
       expect(scrollBy).toHaveBeenCalledTimes(1)
       expect(scrollBy).toHaveBeenCalledWith(0, 150)
+    })
+
+    it('should keep a visible badge 8 px below the sticky bar when the bar grows over it', async () => {
+      idleBarBottom = 110
+      const user = userEvent.setup()
+      await renderPage()
+
+      // Alien's row starts under the bar at 100 with its badge in view at 116; the bar grows to 160
+      await user.click(badge('Alien'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, 98)
+    })
+
+    it('should not pull a row down when its badge was already under the sticky bar', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Heat'))
+
+      expect(scrollBy).toHaveBeenCalledWith(0, 50)
     })
 
     it("should keep the new film's row in place when the move switches", async () => {
@@ -390,6 +426,21 @@ describe('TopFilmsPage', () => {
       // Brazil goes from the sixth item, under the bar, to the fourth item
       expect(scrollBy).toHaveBeenCalledTimes(1)
       expect(scrollBy).toHaveBeenCalledWith(0, -250)
+    })
+
+    it("should keep the moving film's row in place on Save order", async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      await user.click(badge('Brazil'))
+      scrollBy.mockClear()
+
+      await user.click(screen.getByRole('button', { name: 'Save order' }))
+
+      // Brazil goes from the sixth item, under the bar, to the fifth item
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -150)
     })
 
     it('should put the placed row where the target was', async () => {

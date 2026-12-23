@@ -1,8 +1,6 @@
-"use client"
-
 import RatingBadge from "@/components/Rating/RatingBadge"
 import { getMoveTargets, Tier } from "@/lib/topFilms"
-import FilmRow, { PlacedHighlight } from "./FilmRow"
+import FilmRow, { PlacedFilm } from "./FilmRow"
 import MoveTargetRow from "./MoveTargetRow"
 
 interface TierSectionProps {
@@ -11,7 +9,7 @@ interface TierSectionProps {
   onToggle: (rating: number) => void
   movingId: string | null
   onBadgeClick: (filmId: string) => void
-  placed: { filmId: string; highlight: PlacedHighlight } | null
+  placed: PlacedFilm | null
   onDrop: (rank: number, target: HTMLElement) => void
   rowRef: (filmId: string) => (element: HTMLLIElement | null) => void
   badgeRef: (filmId: string) => (element: HTMLButtonElement | null) => void

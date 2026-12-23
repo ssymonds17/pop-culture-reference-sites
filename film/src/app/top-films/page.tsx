@@ -10,7 +10,7 @@ import { createAuthenticatedClient } from "@/lib/auth-api"
 import { groupIntoTiers, moveFilm, RankedFilm } from "@/lib/topFilms"
 import ProtectedRoute from "@/components/Auth/ProtectedRoute"
 import MoveBar from "@/components/TopFilms/MoveBar"
-import { PlacedHighlight } from "@/components/TopFilms/FilmRow"
+import { PlacedFilm } from "@/components/TopFilms/FilmRow"
 import TierSection from "@/components/TopFilms/TierSection"
 
 const SkeletonList = () => (
@@ -27,6 +27,10 @@ const SkeletonList = () => (
 )
 
 const PLACED_HIGHLIGHT_MS = 1500
+const BADGE_GAP_BELOW_BAR = 8
+
+const barBottomEdge = (bar: HTMLElement | null) =>
+  bar?.getBoundingClientRect().bottom ?? 0
 
 const register =
   <T extends HTMLElement>(elements: Map<string, T>, filmId: string) =>
@@ -53,31 +57,52 @@ export default function TopFilmsPage() {
     () => new Set()
   )
   const [movingId, setMovingId] = useState<string | null>(null)
-  const [placed, setPlaced] = useState<{
-    filmId: string
-    highlight: PlacedHighlight
-  } | null>(null)
+  const [placed, setPlaced] = useState<PlacedFilm | null>(null)
   const rows = useRef(new Map<string, HTMLLIElement>())
   const badges = useRef(new Map<string, HTMLButtonElement>())
   const pendingFocusId = useRef<string | null>(null)
-  const scrollAnchor = useRef<{ filmId: string; top: number } | null>(null)
+  const actionBar = useRef<HTMLDivElement>(null)
+  const scrollAnchor = useRef<{
+    filmId: string
+    top: number
+    isBadgeInView: boolean
+  } | null>(null)
   const placedTimer = useRef<ReturnType<typeof setTimeout>>()
 
-  // Records where a row is on the screen, so the layout effect can put it back there
   const anchorFilm = useCallback((filmId: string, element?: HTMLElement) => {
     const anchor = element ?? rows.current.get(filmId)
-    scrollAnchor.current = anchor
-      ? { filmId, top: anchor.getBoundingClientRect().top }
-      : null
+    if (!anchor) {
+      scrollAnchor.current = null
+      return
+    }
+    // For a drop, the target stands in for the placed film's badge
+    const badge = element ?? badges.current.get(filmId)
+    scrollAnchor.current = {
+      filmId,
+      top: anchor.getBoundingClientRect().top,
+      isBadgeInView:
+        (badge?.getBoundingClientRect().top ?? 0) >=
+        barBottomEdge(actionBar.current),
+    }
   }, [])
 
+  // Measure after the commit, so browser scroll anchoring is already in the offset
   useLayoutEffect(() => {
     const anchor = scrollAnchor.current
     if (!anchor) return
     scrollAnchor.current = null
     const row = rows.current.get(anchor.filmId)
     if (!row) return
-    const offset = row.getBoundingClientRect().top - anchor.top
+    const rowTop = row.getBoundingClientRect().top
+    // A taller bar must not cover a badge that was in view, as the badge ends the move
+    const badge = badges.current.get(anchor.filmId)
+    const badgeOffset = badge ? badge.getBoundingClientRect().top - rowTop : 0
+    const minTop =
+      barBottomEdge(actionBar.current) + BADGE_GAP_BELOW_BAR - badgeOffset
+    const top = anchor.isBadgeInView
+      ? Math.max(anchor.top, minTop)
+      : anchor.top
+    const offset = rowTop - top
     if (offset !== 0) window.scrollBy(0, offset)
   })
 
@@ -252,7 +277,10 @@ export default function TopFilmsPage() {
         </div>
 
         {/* Action bar - pins to the top of the viewport while scrolling the list */}
-        <div className="sticky top-0 z-30 -mx-4 px-4 py-3 flex flex-wrap items-center justify-end gap-3 bg-gray-950/95 backdrop-blur border-b border-gray-800">
+        <div
+          ref={actionBar}
+          className="sticky top-0 z-30 -mx-4 px-4 py-3 flex flex-wrap items-center justify-end gap-3 bg-gray-950/95 backdrop-blur border-b border-gray-800"
+        >
           {movingFilm && <MoveBar film={movingFilm} onCancel={cancelMove} />}
           {isDirty && !isSaving && (
             <button
