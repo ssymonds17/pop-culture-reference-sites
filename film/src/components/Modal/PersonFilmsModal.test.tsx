@@ -536,6 +536,7 @@ describe("PersonFilmsModal", () => {
     it.each([
       [12.4, "12.4 points"],
       [0, "0 points"],
+      [1, "1 point"],
     ])(
       "should show a total of %s as %s",
       async (totalPoints, label) => {
