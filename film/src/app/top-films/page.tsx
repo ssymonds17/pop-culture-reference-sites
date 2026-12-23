@@ -65,7 +65,7 @@ export default function TopFilmsPage() {
   const scrollAnchor = useRef<{
     filmId: string
     top: number
-    isBadgeInView: boolean
+    isBadgeBelowBar: boolean
   } | null>(null)
   const placedTimer = useRef<ReturnType<typeof setTimeout>>()
 
@@ -75,13 +75,13 @@ export default function TopFilmsPage() {
       scrollAnchor.current = null
       return
     }
-    // For a drop, the target stands in for the placed film's badge
+    // For a drop, use the target in place of the placed film's badge
     const badge = element ?? badges.current.get(filmId)
     scrollAnchor.current = {
       filmId,
       top: anchor.getBoundingClientRect().top,
-      isBadgeInView:
-        (badge?.getBoundingClientRect().top ?? 0) >=
+      isBadgeBelowBar:
+        (badge?.getBoundingClientRect().bottom ?? 0) >
         barBottomEdge(actionBar.current),
     }
   }, [])
@@ -99,7 +99,7 @@ export default function TopFilmsPage() {
     const badgeOffset = badge ? badge.getBoundingClientRect().top - rowTop : 0
     const minTop =
       barBottomEdge(actionBar.current) + BADGE_GAP_BELOW_BAR - badgeOffset
-    const top = anchor.isBadgeInView
+    const top = anchor.isBadgeBelowBar
       ? Math.max(anchor.top, minTop)
       : anchor.top
     const offset = rowTop - top

@@ -5,7 +5,7 @@ import {
   getTmdbPosterUrl,
 } from "@/lib/utils"
 
-export type PlacedHighlight = "on" | "fading"
+type PlacedHighlight = "on" | "fading"
 
 export interface PlacedFilm {
   filmId: string

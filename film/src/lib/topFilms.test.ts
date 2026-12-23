@@ -44,6 +44,10 @@ describe('moveFilm', () => {
     expect(moveFilm(films, 0, 5)).toBe(films)
   })
 
+  it('does not change the list for rank 0', () => {
+    expect(moveFilm(films, 0, 0)).toBe(films)
+  })
+
   it('does not change the list for a film that is not in it', () => {
     expect(moveFilm(films, -1, 2)).toBe(films)
   })

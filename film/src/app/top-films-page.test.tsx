@@ -66,7 +66,7 @@ const savedIds = (call = 0) => mockPut.mock.calls[call][1].filmIds
 
 const row = (title: string) => screen.getByRole('heading', { level: 3, name: title }).closest('li') as HTMLElement
 
-// jsdom has no layout: each list item is 100 px tall, a badge is 16 px below its row's top,
+// jsdom has no layout: each list item is 100 px tall, a 40 px badge is 16 px below its row's top,
 // and the move bar pushes the list and the sticky bar's bottom down 50 px
 let idleBarBottom = 60
 const fakeBarBottom = () => idleBarBottom + (moveBar() ? 50 : 0)
@@ -238,6 +238,17 @@ describe('TopFilmsPage', () => {
       expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled()
     })
 
+    it('should show the rank in the unsaved order in the bar', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Seven'))
+      await user.click(target('Move Seven to rank 4'))
+      await user.click(badge('Fargo'))
+
+      expect(within(moveBar() as HTMLElement).getByText('1995 · rank 6')).toBeInTheDocument()
+    })
+
     it('should switch the move on a tap on a different badge', async () => {
       const user = userEvent.setup()
       await renderPage()
@@ -342,7 +353,8 @@ describe('TopFilmsPage', () => {
         .spyOn(Element.prototype, 'getBoundingClientRect')
         .mockImplementation(function (this: Element) {
           if (this.classList.contains('sticky')) return { bottom: fakeBarBottom() } as DOMRect
-          return { top: fakeTop(this) } as DOMRect
+          const top = fakeTop(this)
+          return { top, bottom: top + (this.hasAttribute('aria-pressed') ? 40 : 100) } as DOMRect
         })
     })
 
@@ -374,6 +386,18 @@ describe('TopFilmsPage', () => {
 
       expect(scrollBy).toHaveBeenCalledTimes(1)
       expect(scrollBy).toHaveBeenCalledWith(0, 98)
+    })
+
+    it('should keep a partly covered badge below the sticky bar when the bar grows over it', async () => {
+      idleBarBottom = 130
+      const user = userEvent.setup()
+      await renderPage()
+
+      // Alien's badge at 116 to 156 shows below the bar; the bar grows to 180
+      await user.click(badge('Alien'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, 78)
     })
 
     it('should not pull a row down when its badge was already under the sticky bar', async () => {
