@@ -15,8 +15,8 @@ export const groupIntoTiers = (films: RankedFilm[]): Tier[] =>
     return tiers
   }, [])
 
-export interface MoveTarget {
-  // Index in the tier of the film the target sits before; the tier length means after the last film
+interface MoveTarget {
+  // Index in the tier of the film after the target. The tier length puts the target after the last film.
   before: number
   rank: number
 }

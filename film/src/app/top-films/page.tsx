@@ -29,6 +29,16 @@ const SkeletonList = () => (
 const PLACED_HIGHLIGHT_MS = 1500
 const BADGE_GAP_BELOW_BAR = 8
 
+const firstRowInView = (
+  rows: Map<string, HTMLLIElement>,
+  isInView: (row: HTMLElement) => boolean
+) =>
+  Array.from(rows)
+    .filter(([, row]) => isInView(row))
+    .sort(
+      ([, a], [, b]) => a.getBoundingClientRect().top - b.getBoundingClientRect().top
+    )[0]
+
 const barBottomEdge = (bar: HTMLElement | null) =>
   bar?.getBoundingClientRect().bottom ?? 0
 
@@ -69,20 +79,26 @@ export default function TopFilmsPage() {
   } | null>(null)
   const placedTimer = useRef<ReturnType<typeof setTimeout>>()
 
-  const anchorFilm = useCallback((filmId: string, element?: HTMLElement) => {
-    const anchor = element ?? rows.current.get(filmId)
-    if (!anchor) {
-      scrollAnchor.current = null
-      return
+  const anchorFilm = useCallback((filmId: string, target?: HTMLElement) => {
+    scrollAnchor.current = null
+    const barBottom = barBottomEdge(actionBar.current)
+    const isInView = (element: HTMLElement) => {
+      const { top, bottom } = element.getBoundingClientRect()
+      return bottom > barBottom && top < window.innerHeight
     }
+    const row = rows.current.get(filmId)
+    // Keep the rows on the screen still, not a row the user scrolled away from
+    const [anchorId, anchor] =
+      target || !row || isInView(row)
+        ? [filmId, target ?? row]
+        : (firstRowInView(rows.current, isInView) ?? [filmId, undefined])
+    if (!anchor) return
     // For a drop, use the target in place of the placed film's badge
-    const badge = element ?? badges.current.get(filmId)
+    const badge = target ?? badges.current.get(anchorId)
     scrollAnchor.current = {
-      filmId,
+      filmId: anchorId,
       top: anchor.getBoundingClientRect().top,
-      isBadgeBelowBar:
-        (badge?.getBoundingClientRect().bottom ?? 0) >
-        barBottomEdge(actionBar.current),
+      isBadgeBelowBar: (badge?.getBoundingClientRect().bottom ?? 0) > barBottom,
     }
   }, [])
 
@@ -94,7 +110,7 @@ export default function TopFilmsPage() {
     const row = rows.current.get(anchor.filmId)
     if (!row) return
     const rowTop = row.getBoundingClientRect().top
-    // A taller bar must not cover a badge that was in view, as the badge ends the move
+    // A taller bar must not cover a badge that was in view, because the badge ends the move
     const badge = badges.current.get(anchor.filmId)
     const badgeOffset = badge ? badge.getBoundingClientRect().top - rowTop : 0
     const minTop =

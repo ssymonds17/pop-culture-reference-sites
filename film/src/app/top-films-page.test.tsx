@@ -66,15 +66,16 @@ const savedIds = (call = 0) => mockPut.mock.calls[call][1].filmIds
 
 const row = (title: string) => screen.getByRole('heading', { level: 3, name: title }).closest('li') as HTMLElement
 
-// jsdom has no layout: each list item is 100 px tall, a 40 px badge is 16 px below its row's top,
-// and the move bar pushes the list and the sticky bar's bottom down 50 px
+// jsdom has no layout. Each list item is 100 px tall and a 40 px badge is 16 px below its row's top.
+// The move bar pushes the list and the bottom of the sticky bar down 50 px.
 let idleBarBottom = 60
+let scrollTop = 0
 const fakeBarBottom = () => idleBarBottom + (moveBar() ? 50 : 0)
 const fakeTop = (element: Element) => {
   const item = element.closest('li')
   const index = item ? Array.from(document.querySelectorAll('li')).indexOf(item) : 0
   const badgeOffset = element.hasAttribute('aria-pressed') ? 16 : 0
-  return index * 100 + badgeOffset + (moveBar() ? 50 : 0)
+  return index * 100 + badgeOffset + (moveBar() ? 50 : 0) - scrollTop
 }
 
 describe('TopFilmsPage', () => {
@@ -294,6 +295,18 @@ describe('TopFilmsPage', () => {
       expect(badge('Ran')).toBeDisabled()
     })
 
+    it('should collapse a different tier during a move and keep the move', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+
+      await user.click(badge('Fargo'))
+      await user.click(tierHeader(10))
+
+      expect(screen.queryByRole('heading', { name: 'Heat' })).not.toBeInTheDocument()
+      expect(moveBar()).toBeInTheDocument()
+      expect(targetNames()).toEqual(['Move Fargo to rank 4', 'Move Fargo to rank 6'])
+    })
+
     it("should disable the moving tier's header only", async () => {
       const user = userEvent.setup()
       await renderPage()
@@ -360,6 +373,7 @@ describe('TopFilmsPage', () => {
 
     beforeEach(() => {
       idleBarBottom = 60
+      scrollTop = 0
     })
 
     afterAll(() => {
@@ -381,7 +395,7 @@ describe('TopFilmsPage', () => {
       const user = userEvent.setup()
       await renderPage()
 
-      // Alien's row starts under the bar at 100 with its badge in view at 116; the bar grows to 160
+      // Alien's row starts under the bar at 100 and its badge shows at 116. The bar grows to 160.
       await user.click(badge('Alien'))
 
       expect(scrollBy).toHaveBeenCalledTimes(1)
@@ -393,7 +407,7 @@ describe('TopFilmsPage', () => {
       const user = userEvent.setup()
       await renderPage()
 
-      // Alien's badge at 116 to 156 shows below the bar; the bar grows to 180
+      // Alien's badge at 116 to 156 shows below the bar. The bar grows to 180.
       await user.click(badge('Alien'))
 
       expect(scrollBy).toHaveBeenCalledTimes(1)
@@ -465,6 +479,34 @@ describe('TopFilmsPage', () => {
       // Brazil goes from the sixth item, under the bar, to the fifth item
       expect(scrollBy).toHaveBeenCalledTimes(1)
       expect(scrollBy).toHaveBeenCalledWith(0, -150)
+    })
+
+    it('should keep the first row in view in place when the move ends off the screen', async () => {
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Heat'))
+      scrollTop = 300
+      scrollBy.mockClear()
+
+      // Heat is above the screen, so Ran, the first row below the bar, goes from 50 to -100
+      await user.keyboard('{Escape}')
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -150)
+    })
+
+    it('should keep the placed badge below the bar after a drop on a target that is partly under it', async () => {
+      idleBarBottom = 380
+      const user = userEvent.setup()
+      await renderPage()
+      await user.click(badge('Seven'))
+      scrollBy.mockClear()
+
+      // The target at 350 to 450 shows below the bar at 430. After the drop, the bar is at 380.
+      await user.click(target('Move Seven to rank 4'))
+
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith(0, -72)
     })
 
     it('should put the placed row where the target was', async () => {
