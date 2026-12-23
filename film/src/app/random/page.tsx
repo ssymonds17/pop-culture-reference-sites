@@ -82,6 +82,10 @@ function RandomFilms() {
       // Matched by ID so a refresh finishing after a new draw cannot bring back the old film
       setFilms((current) => current.map((film) => (film._id === filmId ? refreshed : film)))
     } catch (err) {
+      if ((err as { response?: { status?: number } }).response?.status === 404) {
+        setFilms((current) => current.filter((film) => film._id !== filmId))
+        return
+      }
       console.error('Error refreshing random film:', err)
     }
   }

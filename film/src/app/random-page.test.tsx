@@ -110,6 +110,20 @@ describe('RandomFilmsPage', () => {
     consoleError.mockRestore()
   })
 
+  it('should remove the film when its refresh returns 404', async () => {
+    const user = userEvent.setup()
+    mockApi([[film('a', 'Alien'), film('b', 'Brazil')]], {
+      a: Object.assign(new Error('Not found'), { response: { status: 404 } }),
+    })
+    render(<RandomFilmsPage />)
+    await user.click(screen.getByRole('button', { name: 'Get Random Films' }))
+    await screen.findByText('Alien')
+
+    await user.click(screen.getByRole('button', { name: 'Edit a' }))
+
+    expect(shownTitles()).toEqual(['Brazil'])
+  })
+
   it('should not bring back the old films when a refresh finishes after a new draw', async () => {
     const user = userEvent.setup()
     const refresh = deferred()
